@@ -62,6 +62,8 @@ alias uuid='python -m uuid'
 alias python="python3";
 alias dud="dust -D -d 1";
 
+alias agyy="agy --dangerously-skip-permissions";
+
 alias neovim-restore="nvim --headless "+Lazy! restore" +qa"
 
 cowsay "Welcome, Human."
