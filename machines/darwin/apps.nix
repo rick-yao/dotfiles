@@ -120,6 +120,7 @@
       "claude"
       "cc-switch"
       "codex"
+      "antigravity-cli"
     ];
   };
 }
