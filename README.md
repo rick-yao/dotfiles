@@ -35,7 +35,7 @@ Optional:
 
 ### Deploy
 
-The `Makefile` automatically detects the current username (`id -un`), hostname (`hostname -s`), and CPU architecture.
+The `Makefile` automatically detects the current username (`id -un`), hostname (`hostname -s`), and CPU architecture. On a fresh multi-user Nix machine, it also automatically ensures `/etc/nix/` trusts the current user and prioritizes the Tsinghua mirror before the first build (one-time `sudo`, skipped automatically once configured; can also be run manually via `make setup-nix-mirror`).
 
 #### macOS
 
