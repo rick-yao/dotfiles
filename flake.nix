@@ -3,41 +3,147 @@
 
   outputs = inputs @ {
     nixpkgs,
+    home-manager,
+    darwin,
     systems,
     yazi,
-    nix-homebrew,
     ...
   }: let
+    inherit (nixpkgs) lib;
+
     overlays = [
       yazi.overlays.default
     ];
 
-    mkSystem = import ./lib/mksystem.nix {
-      inherit overlays nixpkgs inputs;
-    };
+    # --- Dynamic runtime identity (used with --impure; safe defaults for pure eval) ---
+    firstNonEmpty = lib.findFirst (v: v != "") "";
 
-    mkMeta = import ./lib/mkmeta.nix {};
+    envUser = firstNonEmpty [
+      (builtins.getEnv "NIX_USERNAME")
+      (builtins.getEnv "SUDO_USER")
+      (builtins.getEnv "USER")
+    ];
+    user =
+      if envUser != ""
+      then envUser
+      else "rick";
 
-    eachSystem = nixpkgs.lib.genAttrs (import systems);
+    # Only manage macOS hostname when explicitly passed (e.g. via Makefile's NIX_HOSTNAME).
+    hostName = builtins.getEnv "NIX_HOSTNAME";
+
+    explicitHome = builtins.getEnv "NIX_HOME";
+    shellHome = builtins.getEnv "HOME";
+    shellUser = builtins.getEnv "USER";
+    sudoUser = builtins.getEnv "SUDO_USER";
+
+    currentSystem =
+      if builtins ? currentSystem
+      then builtins.currentSystem
+      else null;
+
+    isNativeHost = isDarwin:
+      currentSystem
+      != null
+      && (
+        if isDarwin
+        then lib.hasSuffix "-darwin" currentSystem
+        else lib.hasSuffix "-linux" currentSystem
+      );
+
+    homeDirFor = isDarwin:
+      if explicitHome != ""
+      then explicitHome
+      else if isNativeHost isDarwin && shellHome != "" && sudoUser == "" && shellUser == user
+      then shellHome
+      else if isDarwin
+      then "/Users/${user}"
+      else if user == "root"
+      then "/root"
+      else "/home/${user}";
+
+    darwinArch =
+      if currentSystem != null && lib.hasSuffix "-darwin" currentSystem
+      then currentSystem
+      else "aarch64-darwin";
+
+    linuxArch =
+      if currentSystem != null && lib.hasSuffix "-linux" currentSystem
+      then currentSystem
+      else "x86_64-linux";
+
+    # --- Two focused builders: nix-darwin for macOS, standalone Home Manager for Linux ---
+    mkDarwin = {
+      system,
+      user,
+      hostName,
+      homeDirectory,
+    }:
+      darwin.lib.darwinSystem {
+        inherit system;
+        specialArgs = {
+          inherit inputs user hostName homeDirectory;
+        };
+        modules = [
+          ./machines/darwin
+          {
+            nixpkgs = {
+              inherit overlays;
+              config.allowUnfree = true;
+            };
+          }
+          home-manager.darwinModules.home-manager
+          {
+            home-manager = {
+              useGlobalPkgs = true;
+              useUserPackages = true;
+              extraSpecialArgs = {
+                inherit inputs user homeDirectory;
+              };
+              users.${user} = ./home-manager/profiles/darwin.nix;
+            };
+          }
+        ];
+      };
+
+    mkHome = {
+      system,
+      user,
+      homeDirectory,
+      profile,
+    }:
+      home-manager.lib.homeManagerConfiguration {
+        pkgs = import nixpkgs {
+          inherit system overlays;
+          config.allowUnfree = true;
+        };
+        extraSpecialArgs = {
+          inherit inputs user homeDirectory;
+        };
+        modules = [
+          profile
+        ];
+      };
+
+    eachSystem = lib.genAttrs (import systems);
   in {
-    darwinConfigurations."${mkMeta.hostname}" = mkSystem mkMeta.hostname {
-      system = "aarch64-darwin";
-      user = mkMeta.username;
-      platform = "darwin";
-      nix-homebrew = nix-homebrew;
+    darwinConfigurations.mac = mkDarwin {
+      system = darwinArch;
+      inherit user hostName;
+      homeDirectory = homeDirFor true;
     };
 
-    homeConfigurations."${mkMeta.username}" = mkSystem "build" {
-      system = "x86_64-linux";
-      user = mkMeta.username;
-      platform = "linux";
+    homeConfigurations.linux = mkHome {
+      system = linuxArch;
+      inherit user;
+      homeDirectory = homeDirFor false;
+      profile = ./home-manager/profiles/linux.nix;
     };
 
-    homeConfigurations."${mkMeta.username}-router" = mkSystem "router" {
-      system = "x86_64-linux";
-      user = mkMeta.username;
-      platform = "linux";
-      profile = "router";
+    homeConfigurations.router = mkHome {
+      system = linuxArch;
+      inherit user;
+      homeDirectory = homeDirFor false;
+      profile = ./home-manager/profiles/router.nix;
     };
 
     formatter = eachSystem (system: nixpkgs.legacyPackages.${system}.alejandra);
@@ -70,10 +176,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    alejandra = {
-      url = "github:kamadorueda/alejandra";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     yazi.url = "github:sxyazi/yazi";
 
     systems.url = "github:nix-systems/default";

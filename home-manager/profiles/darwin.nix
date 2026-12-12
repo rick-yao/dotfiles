@@ -1,0 +1,6 @@
+{...}: {
+  imports = [
+    ../common
+    ./workstation.nix
+  ];
+}

@@ -2,49 +2,17 @@
   config,
   lib,
   pkgs,
-  profile ? "full",
   ...
 }: let
+  # Pre-compile Zoxide's Zsh init script at build time for faster shell startup.
   zoxideZshInit = pkgs.runCommand "zoxide-init.zsh" {} ''
     ${lib.getExe pkgs.zoxide} init zsh > "$out"
   '';
-
-  atuinBin = lib.getExe config.programs.atuin.package;
-  atuinFlags = lib.escapeShellArgs config.programs.atuin.flags;
-  atuinZshInit =
-    pkgs.runCommand "atuin-init.zsh"
-    {
-      nativeBuildInputs = [pkgs.writableTmpDirAsHomeHook];
-    }
-    ''
-      ${atuinBin} init zsh ${atuinFlags} > "$out.raw"
-      awk '
-        /export ATUIN_SESSION=\$\(atuin uuid\)/ {
-          print "    if [[ -n \"''${EPOCHREALTIME-}\" ]]; then"
-          print "        _atuin_t=''${EPOCHREALTIME}"
-          print "        _atuin_ms=$(( ''${_atuin_t%.*} * 1000 + 10#''${''${_atuin_t#*.}[1,3]} ))"
-          print "        printf -v ATUIN_SESSION \"%012x7%03x%04x%04x%04x%04x\" \\"
-          print "            $_atuin_ms \\"
-          print "            $(( RANDOM & 0xfff )) \\"
-          print "            $(( (RANDOM & 0x3fff) | 0x8000 )) \\"
-          print "            $(( ((RANDOM << 1) | (RANDOM & 1)) & 0xffff )) \\"
-          print "            $(( ((RANDOM << 1) | (RANDOM & 1)) & 0xffff )) \\"
-          print "            $(( ((RANDOM << 1) | (RANDOM & 1)) & 0xffff ))"
-          print "        export ATUIN_SESSION"
-          print "        unset _atuin_t _atuin_ms"
-          print "    else"
-          print "        export ATUIN_SESSION=$(atuin uuid)"
-          print "    fi"
-          next
-        }
-        { print }
-      ' "$out.raw" > "$out"
-      grep -q 'printf -v ATUIN_SESSION' "$out"
-    '';
 in {
   programs.zsh = {
     enable = true;
     enableCompletion = true;
+    # Cache compinit dump for 24h (invalidated automatically when .zshrc changes).
     completionInit = ''
       autoload -Uz compinit
       zmodload zsh/datetime 2>/dev/null
@@ -107,21 +75,10 @@ in {
         autoload -Uz add-zsh-hook
         add-zsh-hook chpwd _fnm_autoload_hook
       fi
-
-      if [[ $options[zle] = on ]]; then
-        source ${atuinZshInit}
-      fi
     '';
+
     envExtra = ''
       source $HOME/.config/zsh/zshenv-nix
-      ${
-        if pkgs.stdenv.isLinux && profile != "router"
-        then ''
-          export LIBVA_DRIVER_NAME="iHD"  # or i965 depending on your GPU
-          export LIBVA_DRIVERS_PATH="${pkgs.intel-media-driver}/lib/dri:${pkgs.intel-vaapi-driver}/lib/dri"
-        ''
-        else ""
-      }
     '';
 
     plugins = [
@@ -130,11 +87,5 @@ in {
         src = "${pkgs.zsh-fzf-tab}/share/fzf-tab";
       }
     ];
-  };
-
-  programs.atuin = {
-    enable = true;
-    enableZshIntegration = false;
-    flags = ["--disable-up-arrow"];
   };
 }

@@ -4,6 +4,7 @@
   pkgs,
   ...
 }: let
+  # Pre-compile Starship's Zsh init script at build time to avoid forking `starship` on every shell startup.
   starshipBin = lib.getExe config.programs.starship.package;
   starshipZshInit = pkgs.runCommand "starship-init.zsh" {} ''
     export TERM=xterm-256color
@@ -18,7 +19,6 @@
 in {
   programs.starship = {
     enable = true;
-
     enableBashIntegration = true;
     enableZshIntegration = false;
     enableNushellIntegration = true;

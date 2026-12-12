@@ -1,68 +1,67 @@
 # Rick's dotfile
 
-Currently this setup is written by nix flake.
+Currently this setup is written with Nix Flakes.
 
 ## Platforms
 
-- macOS
-- Ubuntu(which I use most, cannot guarantee for other distribution)
+- macOS (`darwinConfigurations.mac`)
+- Linux desktop/server (`homeConfigurations.linux`)
+- Linux lightweight router (`homeConfigurations.router`)
 
 ## Project Structure
 
-- `flake.nix`: Describes the project and its dependencies (only for flake-enabled projects).
-- `home-manager/`: Describes different hm config based on platform.
-- `lib/`: Directory for custom Nix functions.
-- `machines/`: Directory for custom machine config.
-- `overlays/`: Directory for Nix package overlays.
-- `config/`: Directory for my custom app config.
+- `flake.nix`: Flake inputs, dynamic user/host/arch detection, and the 3 deployment targets (`mac`, `linux`, `router`).
+- `home-manager/common/`: Shared Home Manager modules & base CLI packages used across all targets.
+- `home-manager/profiles/`: Explicit per-target Home Manager compositions (`workstation.nix`, `darwin.nix`, `linux.nix`, `router.nix`).
+- `machines/darwin/`: macOS system configuration (`system.nix`, `defaults.nix`, `homebrew.nix`), with optional per-host overrides under `machines/hosts/<HostName>.nix`.
+- `machines/scripts/`: Helper scripts for symlinking app configs and proxy setup.
+- `config/`: Application config files.
 
 ## How to use
 
 ### Platform Prerequisite
 
-- nix -- recommend lix-installer `curl -sSf -L https://install.lix.systems/lix | sh -s -- install`
+- nix -- recommend Determinate / Lix installer `curl -sSf -L https://install.lix.systems/lix | sh -s -- install`
 
 #### For MacOS
 
-Some deps need installing.
 Optional:
-
 - 1password -- I use 1password to sync my ssh keys
 
 #### For Linux
 
 - [Standalone Home manager](https://nix-community.github.io/home-manager/index.xhtml#sec-flakes-standalone)
-- make --- install via sudo apt-get install make
+- make --- install via `sudo apt-get install make`
 
 ### Deploy
 
-#### MacOS
+The `Makefile` automatically detects the current username (`id -un`), hostname (`hostname -s`), and CPU architecture.
 
-The `Makefile` will automatically detect your current username and hostname.
-
-**Standard Deployment:**
+#### macOS
 
 ```bash
 make deploy-mac
 ```
 
-**Custom Deployment:**
-You can override the target user or host if needed:
+Override user or host if needed (works on any Mac without requiring a matching host file; add `machines/hosts/<HostName>.nix` only if a specific Mac needs overrides):
 
 ```bash
-# Deploy for a different user
 make deploy-mac USER=alice
-
-# Deploy for a specific host (requires machines/<Host>.nix)
 make deploy-mac HOST=OfficeMac
 ```
 
-**Note:** You may need to logout and login for some settings to take full effect.
+**Note:** You may need to logout and login for some macOS settings to take full effect.
 
 #### Linux
 
 ```bash
 make deploy-linux
+```
+
+#### Linux Router (lightweight)
+
+```bash
+make deploy-router
 ```
 
 ## Inspired By
