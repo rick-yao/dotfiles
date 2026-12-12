@@ -128,7 +128,7 @@ make deploy-router
 
 ## 自动更新 CI
 
-仓库配置了 [.github/workflows/update.yaml](.github/workflows/update.yaml)，支持手动触发（`workflow_dispatch`）或由外部 `neovim-deps-updated` 事件触发，自动更新 `config/nvim` 子模块与 `flake.lock` 并创建 PR。
+仓库配置了 [.github/workflows/update.yaml](.github/workflows/update.yaml)，支持每日定时任务（UTC 17:00）、手动触发（`workflow_dispatch`）或由外部 `neovim-deps-updated` 事件触发：自动更新 `config/nvim` 子模块与 `flake.lock`，并通过三端 `nix eval` 校验后直接推送到 `main`。
 
 ## 灵感来源
 
