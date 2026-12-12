@@ -78,6 +78,8 @@ print -r -- ' _________________
                 ||----w |
                 ||     ||'
 
+unalias neovim-restore sdot 2>/dev/null
+
 function neovim-restore() {
     local lock_file="${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lazy-lock.json"
     if [[ ! -f "$lock_file" ]]; then
