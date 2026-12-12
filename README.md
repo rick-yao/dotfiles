@@ -73,7 +73,7 @@ make deploy-router-dry    # Router 干跑检查
 make setup-nix-mirror     # 手动配置系统级清华镜像源与 trusted-users
 make update               # 更新 flake.lock
 make fmt                  # 使用 alejandra 格式化所有 Nix 文件
-make gc-mac / make gc-linux  # 清理历史 generation 与无用 Nix store
+make gc-mac / make gc-linux / make gc-router  # 清理历史 generation、Nix 缓存与无用 Nix store（macOS 含 Homebrew 清理）
 ```
 
 ## 灵感来源

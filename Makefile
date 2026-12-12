@@ -94,24 +94,50 @@ history:
 	nix profile history --profile /nix/var/nix/profiles/system
 
 gc-mac:
-	sudo nix profile wipe-history --profile /nix/var/nix/profiles/system
-	sudo nix store gc --debug
-	nix-collect-garbage -d
+	rm -f ./result
+	@for p in /nix/var/nix/profiles/system /nix/var/nix/profiles/per-user/root/profile; do \
+		if [ -e "$$p" ]; then sudo nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
+	done
+	@for p in "$$HOME/.local/state/nix/profiles/profile" "$$HOME/.local/state/nix/profiles/home-manager" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/profile"; do \
+		if [ -e "$$p" ]; then nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
+	done
+	rm -rf "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/tarball-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/eval-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/gitv*
+	sudo nix-store --gc --option keep-outputs false --option keep-derivations false
+	@if command -v brew >/dev/null 2>&1; then \
+		brew cleanup -s --prune=all; \
+		brew autoremove; \
+	fi
+
+gc-linux:
+	rm -f ./result
+	@if command -v home-manager >/dev/null 2>&1; then \
+		home-manager expire-generations "-0 seconds"; \
+	fi
+	@for p in "$$HOME/.local/state/nix/profiles/home-manager" "$$HOME/.local/state/nix/profiles/profile" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/home-manager" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/profile"; do \
+		if [ -e "$$p" ]; then nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
+	done
+	rm -rf "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/tarball-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/eval-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/gitv*
 	nix-store --gc --option keep-outputs false --option keep-derivations false
 	nix-store --optimise
 
-gc-linux:
-	home-manager expire-generations -d
-	nix store gc --debug
-	nix-collect-garbage -d
-	nix-store --optimise
-	nix-store --gc --option keep-outputs false --option keep-derivations false
+gc-router:
+	rm -f ./result
+	nice -n 19 ionice -c 3 sh -c ' \
+		if command -v home-manager >/dev/null 2>&1; then \
+			home-manager expire-generations "-0 seconds"; \
+		fi; \
+		for p in "$$HOME/.local/state/nix/profiles/home-manager" "$$HOME/.local/state/nix/profiles/profile" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/home-manager" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/profile"; do \
+			if [ -e "$$p" ]; then nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
+		done; \
+		rm -rf "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/tarball-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/eval-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/gitv*; \
+		nix-store --gc --option keep-outputs false --option keep-derivations false \
+	'
 
 fmt:
 	nix fmt .
 
 .PHONY: clean darwin-set-proxy set-up-config setup-nix-mirror deploy-mac deploy-mac-dry \
 	darwin-debug update update-mac update-linux deploy-linux deploy-linux-dry \
-	deploy-router deploy-router-dry history gc-mac gc-linux fmt
+	deploy-router deploy-router-dry history gc-mac gc-linux gc-router fmt
 clean:
 	rm -rf result
