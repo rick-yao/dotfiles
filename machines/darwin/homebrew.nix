@@ -85,8 +85,6 @@
       "loop"
       "ghostty"
       "tailscale-app"
-      "cursor"
-      "copilot-cli"
       "claude-code"
       "claude"
       "cc-switch"
