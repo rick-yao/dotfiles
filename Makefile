@@ -96,13 +96,13 @@ history:
 gc-mac:
 	rm -f ./result
 	@for p in /nix/var/nix/profiles/system /nix/var/nix/profiles/per-user/root/profile; do \
-		if [ -e "$$p" ]; then sudo nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
+		if [ -e "$$p" ]; then sudo -H nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
 	done
 	@for p in "$$HOME/.local/state/nix/profiles/profile" "$$HOME/.local/state/nix/profiles/home-manager" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/profile"; do \
 		if [ -e "$$p" ]; then nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
 	done
 	rm -rf "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/tarball-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/eval-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/gitv*
-	sudo nix-store --gc --option keep-outputs false --option keep-derivations false
+	sudo -H nix-store --gc --option keep-outputs false --option keep-derivations false
 	@if command -v brew >/dev/null 2>&1; then \
 		brew cleanup -s --prune=all; \
 		brew autoremove; \
