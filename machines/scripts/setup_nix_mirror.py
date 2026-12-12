@@ -54,7 +54,9 @@ def resolve_config_files(etc_dir: Path) -> tuple[list[Path], Path]:
 
     includes_custom = False
     if main_conf.is_file():
-        for raw_line in main_conf.read_text(encoding="utf-8", errors="ignore").splitlines():
+        for raw_line in main_conf.read_text(
+            encoding="utf-8", errors="ignore"
+        ).splitlines():
             line = strip_comment(raw_line)
             if re.match(r"^!?include\s+nix\.custom\.conf\b", line):
                 includes_custom = True
@@ -170,7 +172,11 @@ def update_config_content(existing: str, users: list[str]) -> str:
 
     if not existing:
         return block
-    separator = "" if existing.endswith("\n\n") else ("\n" if existing.endswith("\n") else "\n\n")
+    separator = (
+        ""
+        if existing.endswith("\n\n")
+        else ("\n" if existing.endswith("\n") else "\n\n")
+    )
     return existing + separator + block
 
 
@@ -206,7 +212,9 @@ def restart_nix_daemon() -> None:
                 subprocess.run(["launchctl", "kickstart", "-k", service], check=True)
                 wait_for_daemon_socket()
                 return
-        log_message("Could not locate nix-daemon LaunchDaemon plist to restart.", "warning")
+        log_message(
+            "Could not locate nix-daemon LaunchDaemon plist to restart.", "warning"
+        )
     elif sys.platform.startswith("linux"):
         if shutil.which("systemctl"):
             probe = subprocess.run(
@@ -217,7 +225,9 @@ def restart_nix_daemon() -> None:
             )
             if probe.returncode == 0:
                 log_message("Restarting Linux nix-daemon.service...")
-                subprocess.run(["systemctl", "restart", "nix-daemon.service"], check=True)
+                subprocess.run(
+                    ["systemctl", "restart", "nix-daemon.service"], check=True
+                )
                 wait_for_daemon_socket()
                 return
         log_message(
@@ -240,7 +250,9 @@ def apply_config(etc_dir: Path, users: list[str], restart: bool = True) -> None:
     existing = target_file.read_text(encoding="utf-8") if target_file.is_file() else ""
     updated = update_config_content(existing, users)
     write_file_atomically(target_file, updated)
-    log_message(f"Updated {target_file} with Tsinghua mirror and trusted-users ({', '.join(users)}).")
+    log_message(
+        f"Updated {target_file} with Tsinghua mirror and trusted-users ({', '.join(users)})."
+    )
     if restart:
         restart_nix_daemon()
 
@@ -286,7 +298,9 @@ def main() -> int:
 
     # Single-user Nix has no nix-daemon trust boundary; --option accept-flake-config true is enough.
     if args.nix_etc_dir == Path("/etc/nix") and not DAEMON_SOCKET.exists():
-        log_message("Single-user Nix detected (no nix-daemon socket); skipping /etc/nix setup.")
+        log_message(
+            "Single-user Nix detected (no nix-daemon socket); skipping /etc/nix setup."
+        )
         return 0
 
     # When running as root directly (e.g. on a router), nixConfig + --option accept-flake-config true
@@ -295,14 +309,18 @@ def main() -> int:
         read_files, _ = resolve_config_files(args.nix_etc_dir)
         parsed = parse_system_nix_conf(read_files)
         if is_user_trusted("root", parsed["trusted-users"]):
-            log_message("Running as root (trusted by nix-daemon); skipping /etc/nix setup.")
+            log_message(
+                "Running as root (trusted by nix-daemon); skipping /etc/nix setup."
+            )
             return 0
         apply_config(args.nix_etc_dir, ["root"], restart=not args.no_restart)
         return 0
 
     invoking_user = pwd.getpwuid(os.geteuid()).pw_name
     # Always require both `root` (used by `sudo darwin-rebuild`) and the invoking user to be trusted.
-    users = list(dict.fromkeys(["root", *(args.users if args.users else [invoking_user])]))
+    users = list(
+        dict.fromkeys(["root", *(args.users if args.users else [invoking_user])])
+    )
 
     configured, target_file = is_already_configured(args.nix_etc_dir, users)
     if configured:
@@ -321,7 +339,9 @@ def main() -> int:
         )
         return 0 if args.best_effort else 1
 
-    log_message("Requesting one-time sudo to write Nix mirror config and restart nix-daemon...")
+    log_message(
+        "Requesting one-time sudo to write Nix mirror config and restart nix-daemon..."
+    )
     cmd = [
         "sudo",
         sys.executable,

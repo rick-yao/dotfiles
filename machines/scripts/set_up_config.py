@@ -2,8 +2,9 @@ import os
 import shutil
 import stat
 import sys
-from logger import log_message
 from pathlib import Path
+
+from logger import log_message
 
 # Define the path to the .config directory
 config_dir = f"{Path.home()}/.config"
