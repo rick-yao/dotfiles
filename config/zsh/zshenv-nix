@@ -6,9 +6,17 @@ export PATH="/Users/rick/.bun/bin:/Library/Developer/CommandLineTools/usr/bin:$P
 
 # macOS-specific
 if [[ "$OSTYPE" == "darwin"* ]]; then
-    # Homebrew shellenv only for macOS
-    eval "$(/opt/homebrew/bin/brew shellenv)"
-    
+    # Static Homebrew environment (avoids spawning `brew shellenv` on every shell
+    # and intentionally keeps FPATH unexported so nested zsh shells do not mismatch compinit)
+    export HOMEBREW_PREFIX="/opt/homebrew"
+    export HOMEBREW_CELLAR="/opt/homebrew/Cellar"
+    export HOMEBREW_REPOSITORY="/opt/homebrew/Library/.homebrew-is-managed-by-nix"
+    fpath=("/opt/homebrew/share/zsh/site-functions" $fpath)
+    typeset +x FPATH
+    export PATH="/opt/homebrew/bin:/opt/homebrew/sbin${PATH+:$PATH}"
+    [[ -z "${MANPATH-}" ]] || { export MANPATH="${MANPATH%"${MANPATH##*[!:]}"}"; export MANPATH=":${MANPATH#"${MANPATH%%[!:]*}"}"; }
+    [[ ":${INFOPATH:-}:" != *":/opt/homebrew/share/info:"* ]] && export INFOPATH="/opt/homebrew/share/info:${INFOPATH:-}"
+
     #android studio
     export ANDROID_HOME=$HOME/Library/Android/sdk
     export PATH=$PATH:$ANDROID_HOME/emulator
@@ -16,9 +24,7 @@ if [[ "$OSTYPE" == "darwin"* ]]; then
 fi
 
 export PATH=$PATH:$XDG_CONFIG_HOME/my_scripts
-
-# zsh comp dir
-export ZSH_COMPDUMP="$HOME/.cache/.zcompdump-$HOST"
+typeset -U path fpath
 
 #rust
 # export RUSTUP_DIST_SERVER="https://rsproxy.cn"

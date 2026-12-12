@@ -7,7 +7,13 @@ zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}'
 ZSHAREDIR=$HOME/.local/share/zsh-nix
 
 if [[ "$OSTYPE" == "darwin"* ]]; then
-    SDKROOT=$(xcrun --show-sdk-path --sdk macosx)
+    if [[ -d /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk ]]; then
+        SDKROOT="/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk"
+    elif [[ -d /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk ]]; then
+        SDKROOT="/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"
+    else
+        SDKROOT=$(xcrun --show-sdk-path --sdk macosx)
+    fi
     export XCODE_DEVELOPMENT_TEAM="8ZJBHVV6S7"
 fi
 
@@ -66,7 +72,14 @@ alias agyy="agy --dangerously-skip-permissions";
 
 alias neovim-restore="nvim --headless "+Lazy! restore" +qa"
 
-cowsay "Welcome, Human."
+print -r -- ' _________________
+< Welcome, Human. >
+ -----------------
+        \   ^__^
+         \  (oo)\_______
+            (__)\       )\/\
+                ||----w |
+                ||     ||'
 
 function performace_test(){
 	hyperfine --runs 10 'zsh -i -c exit'

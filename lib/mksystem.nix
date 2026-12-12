@@ -55,6 +55,7 @@
         nix-homebrew = {
           enable = true;
           enableRosetta = false;
+          enableZshIntegration = false;
           user = user;
         };
       }
