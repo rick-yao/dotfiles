@@ -122,8 +122,6 @@ def user_in_group(username: str, group_name: str) -> bool:
 
 
 def is_user_trusted(username: str, trusted_users: list[str]) -> bool:
-    if username == "root":
-        return True
     for entry in trusted_users:
         if entry == "*" or entry == username:
             return True
@@ -291,13 +289,20 @@ def main() -> int:
         log_message("Single-user Nix detected (no nix-daemon socket); skipping /etc/nix setup.")
         return 0
 
-    # Running as root is always trusted by nix-daemon; flake nixConfig takes effect immediately.
+    # When running as root directly (e.g. on a router), nixConfig + --option accept-flake-config true
+    # works immediately as long as `root` was not explicitly dropped from trusted-users.
     if os.geteuid() == 0:
-        log_message("Running as root (already trusted by nix-daemon); skipping /etc/nix setup.")
+        read_files, _ = resolve_config_files(args.nix_etc_dir)
+        parsed = parse_system_nix_conf(read_files)
+        if is_user_trusted("root", parsed["trusted-users"]):
+            log_message("Running as root (trusted by nix-daemon); skipping /etc/nix setup.")
+            return 0
+        apply_config(args.nix_etc_dir, ["root"], restart=not args.no_restart)
         return 0
 
     invoking_user = pwd.getpwuid(os.geteuid()).pw_name
-    users = list(args.users) if args.users else [invoking_user]
+    # Always require both `root` (used by `sudo darwin-rebuild`) and the invoking user to be trusted.
+    users = list(dict.fromkeys(["root", *(args.users if args.users else [invoking_user])]))
 
     configured, target_file = is_already_configured(args.nix_etc_dir, users)
     if configured:
