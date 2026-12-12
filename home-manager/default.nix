@@ -1,11 +1,13 @@
 {
   name,
   platform,
+  profile ? "full",
   lib,
   ...
 }: let
   isLinux = platform == "linux";
   isDarwin = platform == "darwin";
+  isRouter = profile == "router";
 
   # Return every .nix file in a directory in a stable order.
   nixFilesIn = dir:
@@ -19,16 +21,23 @@
   modulesFrom = dir: if builtins.pathExists dir then map (fileName: dir + "/${fileName}") (nixFilesIn dir) else [];
 
   # Shared Home Manager modules loaded on every platform.
-  publicModules = modulesFrom ./public;
+  # Router profile replaces public/pkgs.nix with router/pkgs.nix to stay lightweight.
+  publicModules =
+    lib.filter
+    (path: !(isRouter && baseNameOf path == "pkgs.nix"))
+    (modulesFrom ./public);
 
   # Platform-specific modules are kept separate so it is obvious
   # which files are only meant for Linux or macOS.
   linuxModules = modulesFrom ./linux;
+  routerModules = modulesFrom ./router;
 
   darwinModules = modulesFrom ./darwin;
 
   platformModules =
-    if isLinux
+    if isRouter
+    then routerModules
+    else if isLinux
     then linuxModules
     else if isDarwin
     then darwinModules

@@ -33,6 +33,13 @@
       platform = "linux";
     };
 
+    homeConfigurations."${mkMeta.username}-router" = mkSystem "router" {
+      system = "x86_64-linux";
+      user = mkMeta.username;
+      platform = "linux";
+      profile = "router";
+    };
+
     formatter = eachSystem (system: nixpkgs.legacyPackages.${system}.alejandra);
   };
 

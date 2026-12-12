@@ -6,6 +6,7 @@
   system,
   user,
   platform,
+  profile ? "full",
   nix-homebrew ? null,
 }: let
   isLinux = platform == "linux";
@@ -21,20 +22,21 @@
   homeManagerConfig = import ../home-manager {
     name = user;
     lib = nixpkgs.lib;
-    inherit platform;
+    inherit platform profile;
   };
 
   commonSpecialArgs = {
-    inherit inputs user;
+    inherit inputs user profile;
   };
 
   mkLinuxSystem = inputs.home-manager.lib.homeManagerConfiguration {
     inherit pkgs;
     extraSpecialArgs = commonSpecialArgs;
-    modules = [
-      ./configuration.nix
-      homeManagerConfig
-    ];
+    modules =
+      (pkgs.lib.optional (profile != "router") ./configuration.nix)
+      ++ [
+        homeManagerConfig
+      ];
   };
 
   mkDarwinSystem = inputs.darwin.lib.darwinSystem {

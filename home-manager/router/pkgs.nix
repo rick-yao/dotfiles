@@ -1,0 +1,29 @@
+{pkgs, ...}: {
+  home.packages = with pkgs; [
+    neovim
+    xh
+    htop
+    lazydocker
+    tailspin
+    wget
+    dust
+    btop
+    iperf3
+    zoxide
+    ripgrep
+    lazygit
+    bat
+    fd
+    smartmontools
+    gnused
+    jq
+    unzip
+    tmux
+    fnm
+    gping
+    duf
+    curlie
+    ncdu
+    zsh-fzf-tab
+  ];
+}

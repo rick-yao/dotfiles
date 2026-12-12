@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  pkgs,
+  profile ? "full",
+  ...
+}: {
   nix = {
     package = pkgs.nix;
     settings = {
@@ -16,7 +20,7 @@
 
       experimental-features = ["nix-command" "flakes"];
 
-      auto-optimise-store = pkgs.stdenv.isLinux;
+      auto-optimise-store = pkgs.stdenv.isLinux && profile != "router";
     };
   };
 }

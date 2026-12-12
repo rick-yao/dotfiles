@@ -54,6 +54,22 @@ update-linux: update
 deploy-linux: set-up-config
 	home-manager switch --flake . --impure
 
+deploy-router-dry: set-up-config
+	nix build .#homeConfigurations."$(USER)-router".activationPackage \
+		--extra-experimental-features 'nix-command flakes' \
+		--impure \
+		--dry-run
+
+deploy-router: set-up-config
+	nice -n 19 ionice -c 3 sh -c 'if command -v home-manager >/dev/null 2>&1; then \
+		home-manager switch --flake .#"$(USER)-router" --impure --max-jobs 1 --cores 1; \
+	else \
+		nix build .#homeConfigurations."$(USER)-router".activationPackage \
+			--extra-experimental-features "nix-command flakes" \
+			--impure --max-jobs 1 --cores 1 && \
+		./result/activate && rm -f ./result; \
+	fi'
+
 history:
 	nix profile history --profile /nix/var/nix/profiles/system
 

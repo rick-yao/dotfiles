@@ -2,6 +2,7 @@
   config,
   lib,
   pkgs,
+  profile ? "full",
   ...
 }: let
   zoxideZshInit = pkgs.runCommand "zoxide-init.zsh" {} ''
@@ -114,7 +115,7 @@ in {
     envExtra = ''
       source $HOME/.config/zsh/zshenv-nix
       ${
-        if pkgs.stdenv.isLinux
+        if pkgs.stdenv.isLinux && profile != "router"
         then ''
           export LIBVA_DRIVER_NAME="iHD"  # or i965 depending on your GPU
           export LIBVA_DRIVERS_PATH="${pkgs.intel-media-driver}/lib/dri:${pkgs.intel-vaapi-driver}/lib/dri"

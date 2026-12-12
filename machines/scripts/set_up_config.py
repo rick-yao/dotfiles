@@ -1,6 +1,7 @@
 import os
 import shutil
 import stat
+import sys
 from logger import log_message
 from pathlib import Path
 
@@ -71,9 +72,6 @@ link_file(f"{Path.home()}/dotfiles/config/nvim", f"{config_dir}/nvim")
 # tmux
 link_file(f"{Path.home()}/dotfiles/config/tmux", f"{config_dir}/tmux")
 
-# alacritty
-link_file(f"{Path.home()}/dotfiles/config/alacritty", f"{config_dir}/alacritty")
-
 # ssh
 link_file(f"{Path.home()}/dotfiles/config/ssh", f"{config_dir}/ssh")
 
@@ -105,17 +103,10 @@ link_file(
 # bat
 link_file(f"{Path.home()}/dotfiles/config/bat", f"{config_dir}/bat")
 
-# kitty
-link_file(f"{Path.home()}/dotfiles/config/kitty", f"{config_dir}/kitty")
-
 # my scripts
 script_path = Path.home() / "dotfiles/config/my_scripts"
 link_file(script_path, f"{config_dir}/my_scripts")
 add_execute_permission_to_all_files(script_path)
-
-# skhd and yabai
-link_file(f"{Path.home()}/dotfiles/config/skhd", f"{config_dir}/skhd")
-link_file(f"{Path.home()}/dotfiles/config/yabai", f"{config_dir}/yabai")
 
 # yazi
 link_file(f"{Path.home()}/dotfiles/config/yazi", f"{config_dir}/yazi")
@@ -123,5 +114,10 @@ link_file(f"{Path.home()}/dotfiles/config/yazi", f"{config_dir}/yazi")
 # pip
 link_file(f"{Path.home()}/dotfiles/config/pip", f"{config_dir}/pip")
 
-# ghostty
-link_file(f"{Path.home()}/dotfiles/config/ghostty", f"{config_dir}/ghostty")
+# macOS-only GUI terminal & window manager configs
+if sys.platform == "darwin":
+    link_file(f"{Path.home()}/dotfiles/config/alacritty", f"{config_dir}/alacritty")
+    link_file(f"{Path.home()}/dotfiles/config/kitty", f"{config_dir}/kitty")
+    link_file(f"{Path.home()}/dotfiles/config/skhd", f"{config_dir}/skhd")
+    link_file(f"{Path.home()}/dotfiles/config/yabai", f"{config_dir}/yabai")
+    link_file(f"{Path.home()}/dotfiles/config/ghostty", f"{config_dir}/ghostty")
