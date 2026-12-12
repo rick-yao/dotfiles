@@ -62,15 +62,12 @@ alias cnpm="npm --registry=https://registry.npmmirror.com  --cache=$HOME/.npm/.c
 alias s="kitty +kitten ssh";
 alias compose-update="docker compose down && docker compose pull && docker compose up -d";
 alias compose-update-sudo="sudo docker compose down && sudo docker compose pull && sudo docker compose up -d";
-alias sdot='gpr && gsu && nvim --headless "+Lazy! restore" +qa'
 alias uuid='python -m uuid'
 
 alias python="python3";
 alias dud="dust -D -d 1";
 
 alias agyy="agy --dangerously-skip-permissions";
-
-alias neovim-restore="nvim --headless "+Lazy! restore" +qa"
 
 print -r -- ' _________________
 < Welcome, Human. >
@@ -80,6 +77,44 @@ print -r -- ' _________________
             (__)\       )\/\
                 ||----w |
                 ||     ||'
+
+function neovim-restore() {
+    local lock_file="${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lazy-lock.json"
+    if [[ ! -f "$lock_file" ]]; then
+        echo "Error: $lock_file not found." >&2
+        return 1
+    fi
+
+    local lock_backup
+    lock_backup="$(mktemp -t lazy-lock.XXXXXX)" || return 1
+    cp "$lock_file" "$lock_backup" || { rm -f "$lock_backup"; return 1; }
+
+    local rc=0
+    {
+        # Reload pristine lazy-lock.json after startup (in case install_missing() rewrote it),
+        # disable lock.update(), then clean removed plugins, install missing ones, and restore all commits.
+        LAZY_LOCK_BACKUP="$lock_backup" nvim --headless \
+            -c 'lua local lock = require("lazy.manage.lock"); local f = assert(io.open(vim.env.LAZY_LOCK_BACKUP, "r")); lock.lock = vim.json.decode(f:read("*a")); f:close(); lock._loaded = true; lock.update = function() end; local lazy = require("lazy"); lazy.clean({ wait = true, show = false }); lazy.install({ wait = true, show = false, lockfile = true }); lazy.restore({ wait = true, show = false })' \
+            +qa
+        rc=$?
+    } always {
+        cp "$lock_backup" "$lock_file"
+        rm -f "$lock_backup"
+    }
+    return $rc
+}
+
+function sdot() {
+    local dotdir="$HOME/dotfiles"
+    local top
+    if top="$(git rev-parse --show-toplevel 2>/dev/null)" && [[ -f "$top/config/nvim/lazy-lock.json" ]]; then
+        dotdir="$top"
+    fi
+
+    git -C "$dotdir" pull --rebase \
+        && git -C "$dotdir" submodule update --init --recursive \
+        && neovim-restore
+}
 
 function performace_test(){
 	hyperfine --runs 10 'zsh -i -c exit'
