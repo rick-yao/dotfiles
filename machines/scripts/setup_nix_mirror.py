@@ -217,21 +217,20 @@ def restart_nix_daemon() -> None:
         )
     elif sys.platform.startswith("linux"):
         if shutil.which("systemctl"):
-            probe = subprocess.run(
-                ["systemctl", "cat", "nix-daemon.service"],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                check=False,
-            )
-            if probe.returncode == 0:
-                log_message("Restarting Linux nix-daemon.service...")
-                subprocess.run(
-                    ["systemctl", "restart", "nix-daemon.service"], check=True
+            for service in ("determinate-nixd.service", "nix-daemon.service"):
+                probe = subprocess.run(
+                    ["systemctl", "cat", service],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
                 )
-                wait_for_daemon_socket()
-                return
+                if probe.returncode == 0:
+                    log_message(f"Restarting Linux {service}...")
+                    subprocess.run(["systemctl", "restart", service], check=True)
+                    wait_for_daemon_socket()
+                    return
         log_message(
-            "nix-daemon.service not managed by systemd; restart nix-daemon manually if needed.",
+            "No systemd nix daemon service found; restart nix-daemon manually if needed.",
             "warning",
         )
 
