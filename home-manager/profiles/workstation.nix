@@ -1,4 +1,11 @@
-{pkgs, ...}: {
+{pkgs, ...}: let
+  rustToolchain = pkgs.rust-bin.stable.latest.default.override {
+    extensions = [
+      "rust-src"
+      "rust-analyzer"
+    ];
+  };
+in {
   # Workstation layer shared by macOS and full Linux environments (excluded on router).
   programs.git = {
     signing = {
@@ -34,8 +41,25 @@
     nixd
     onefetch
     ouch
+    pkg-config
     poppler
     protobuf
+    rustToolchain
     zellij
   ];
+
+  home.file.".cargo/config.toml".text = ''
+    [source.crates-io]
+    replace-with = "rsproxy-sparse"
+
+    [source.rsproxy-sparse]
+    registry = "sparse+https://rsproxy.cn/index/"
+
+    [net]
+    git-fetch-with-cli = true
+  '';
+
+  programs.zsh.envExtra = ''
+    export PATH="$PATH:$HOME/.cargo/bin"
+  '';
 }

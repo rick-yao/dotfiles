@@ -7,12 +7,14 @@
     darwin,
     systems,
     yazi,
+    rust-overlay,
     ...
   }: let
     inherit (nixpkgs) lib;
 
     overlays = [
       yazi.overlays.default
+      rust-overlay.overlays.default
     ];
 
     # --- Dynamic runtime identity (used with --impure; safe defaults for pure eval) ---
@@ -181,5 +183,10 @@
     systems.url = "github:nix-systems/default";
 
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
+
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 }
