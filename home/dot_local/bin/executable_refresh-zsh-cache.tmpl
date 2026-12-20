@@ -99,6 +99,16 @@ generate_starship() {
   fi
 }
 
+compile_zwc() {
+  if command -v zsh >/dev/null 2>&1; then
+    zsh --no-rcs -c '
+      for f in "$@"; do
+        [[ -r "$f" ]] && zcompile "$f" 2>/dev/null || true
+      done
+    ' _ "$@"
+  fi
+}
+
 target="${1:-all}"
 case "$target" in
   all)
@@ -107,12 +117,20 @@ case "$target" in
     generate_fzf
     generate_atuin
     generate_starship
+    compile_zwc \
+      "$CACHE_DIR"/*.zsh \
+      "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"/fzf-tab/fzf-tab.plugin.zsh \
+      "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"/fzf-tab/lib/*.zsh \
+      "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"/zsh-autosuggestions/zsh-autosuggestions.zsh \
+      "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"/zsh-history-substring-search/zsh-history-substring-search.zsh \
+      "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+      "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"/zsh-syntax-highlighting/highlighters/*/*.zsh
     ;;
-  mise) generate_mise ;;
-  zoxide) generate_zoxide ;;
-  fzf) generate_fzf ;;
-  atuin) generate_atuin ;;
-  starship) generate_starship ;;
+  mise) generate_mise && compile_zwc "$CACHE_DIR/mise.zsh" ;;
+  zoxide) generate_zoxide && compile_zwc "$CACHE_DIR/zoxide.zsh" ;;
+  fzf) generate_fzf && compile_zwc "$CACHE_DIR/fzf.zsh" ;;
+  atuin) generate_atuin && compile_zwc "$CACHE_DIR/atuin.zsh" ;;
+  starship) generate_starship && compile_zwc "$CACHE_DIR/starship.zsh" ;;
   *)
     echo "Usage: refresh-zsh-cache [all|mise|zoxide|fzf|atuin|starship]" >&2
     exit 1

@@ -28,6 +28,10 @@ if (( _zcompdump_fresh )); then
   compinit -C -d "$_zcompdump"
 else
   compinit -d "$_zcompdump"
+  zcompile "$_zcompdump" 2>/dev/null
+fi
+if [[ -f "$_zcompdump" && ( ! -f "${_zcompdump}.zwc" || "$_zcompdump" -nt "${_zcompdump}.zwc" ) ]]; then
+  zcompile "$_zcompdump" 2>/dev/null
 fi
 unset _zcompdump _zcompdump_fresh _zcd_mtime _zrc_mtime
 
@@ -52,10 +56,12 @@ elif (( $+commands[zoxide] )); then
 fi
 
 # FZF (Ctrl-T / Alt-C; Ctrl-R is handled by Atuin)
-if [[ -r "$_zsh_init_cache/fzf.zsh" ]]; then
-  source "$_zsh_init_cache/fzf.zsh"
-elif (( $+commands[fzf] )); then
-  FZF_CTRL_R_COMMAND="" eval "$(fzf --zsh)"
+if [[ $options[zle] = on ]]; then
+  if [[ -r "$_zsh_init_cache/fzf.zsh" ]]; then
+    source "$_zsh_init_cache/fzf.zsh"
+  elif (( $+commands[fzf] )); then
+    FZF_CTRL_R_COMMAND="" eval "$(fzf --zsh)"
+  fi
 fi
 
 # Atuin (with pre-compiled pure-Zsh UUIDv7 session ID)
