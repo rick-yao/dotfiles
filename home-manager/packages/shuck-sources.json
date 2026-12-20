@@ -1,0 +1,17 @@
+{
+  "version": "0.2.13",
+  "sources": {
+    "aarch64-darwin": {
+      "asset": "shuck-cli-aarch64-apple-darwin.tar.xz",
+      "hash": "sha256-/Bn6ti/ryN8Z6UPnBuBZjbCF3OabeGkwWnutFHpLQP8="
+    },
+    "x86_64-linux": {
+      "asset": "shuck-cli-x86_64-unknown-linux-musl.tar.xz",
+      "hash": "sha256-RVpLWGhwL2xBa3sfPaZSbgO2fy0rA6jtJ1Y52XY3Eq0="
+    },
+    "aarch64-linux": {
+      "asset": "shuck-cli-aarch64-unknown-linux-musl.tar.xz",
+      "hash": "sha256-SBhrKFwYQAj2hpHOiFy1+rhja8O3IQ6sUlWYWSzi9XQ="
+    }
+  }
+}

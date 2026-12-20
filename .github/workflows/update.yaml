@@ -44,6 +44,18 @@ jobs:
       - name: Install Nix
         uses: cachix/install-nix-action@v27
 
+      - name: Update shuck binary release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 machines/scripts/update_shuck.py
+          git add home-manager/packages/shuck-sources.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(deps): update shuck binary release"
+          else
+            echo "No shuck release changes"
+          fi
+
       - name: Update flake.lock
         run: |
           nix flake update --option accept-flake-config false

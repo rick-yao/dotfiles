@@ -1,5 +1,4 @@
 {
-  inputs,
   lib,
   pkgs,
   ...
@@ -10,7 +9,11 @@
       "rust-analyzer"
     ];
   };
-  shuckPkg = inputs.shuck.packages.${pkgs.stdenv.hostPlatform.system}.default or null;
+  shuckSources = lib.importJSON ../packages/shuck-sources.json;
+  shuckPkg =
+    if shuckSources.sources ? ${pkgs.stdenv.hostPlatform.system}
+    then pkgs.callPackage ../packages/shuck.nix {}
+    else null;
 in {
   # Workstation layer shared by macOS and full Linux environments (excluded on router).
   programs.git = {
