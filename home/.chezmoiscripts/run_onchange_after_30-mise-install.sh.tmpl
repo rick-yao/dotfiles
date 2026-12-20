@@ -27,3 +27,7 @@ fi
 {{- else }}
 mise install --yes
 {{- end }}
+
+# Prune tools removed from config.toml and rebuild shims so stale shims do not linger.
+mise prune --tools --yes || true
+mise reshim --force || true
