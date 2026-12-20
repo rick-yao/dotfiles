@@ -50,6 +50,7 @@
       "swiftformat"
       "xcodegen"
       "herdr"
+      "cc-switch-cli"
     ];
 
     casks = [
