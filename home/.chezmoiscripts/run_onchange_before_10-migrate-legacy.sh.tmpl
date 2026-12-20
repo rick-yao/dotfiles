@@ -6,6 +6,27 @@ if [[ -f "$HOME/.gitconfig" && ! -L "$HOME/.gitconfig" ]]; then
   rm -f "$HOME/.gitconfig"
 fi
 
+# Replace legacy Nix directory symlinks (~/.config/{zsh,tmux,ssh} -> repo/config/*)
+# with real directories before chezmoi creates inner files/symlinks and before migrating history.
+if [[ -L "$HOME/.config/zsh" ]]; then
+  old_zsh_dir="$(readlink -f "$HOME/.config/zsh" 2>/dev/null || readlink "$HOME/.config/zsh")"
+  rm -f "$HOME/.config/zsh"
+  mkdir -p "$HOME/.config/zsh"
+  for f in API_KEYS local.zsh nvim-secrets.env; do
+    if [[ -f "$old_zsh_dir/$f" && ! -e "$HOME/.config/zsh/$f" ]]; then
+      cp -p "$old_zsh_dir/$f" "$HOME/.config/zsh/$f"
+      echo "[dotfiles] Preserved ~/.config/zsh/$f from legacy symlink"
+    fi
+  done
+fi
+
+for legacy_dir in "$HOME/.config/tmux" "$HOME/.config/ssh"; do
+  if [[ -L "$legacy_dir" ]]; then
+    rm -f "$legacy_dir"
+    mkdir -p "$legacy_dir"
+  fi
+done
+
 # One-time migration of Zsh history from legacy Nix dotDir (~/.config/zsh-nix).
 if [[ -f "$HOME/.config/zsh-nix/.zsh_history" && ! -f "$HOME/.config/zsh/.zsh_history" ]]; then
   mkdir -p "$HOME/.config/zsh"
