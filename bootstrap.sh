@@ -121,9 +121,13 @@ else
   CHEZMOI_INIT_ARGS+=("$REPO_URL")
 fi
 
+if [[ "${#EXTRA_CHEZMOI_ARGS[@]}" -gt 0 ]]; then
+  CHEZMOI_INIT_ARGS+=("${EXTRA_CHEZMOI_ARGS[@]}")
+fi
+
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  chezmoi init "${CHEZMOI_INIT_ARGS[@]}" "${EXTRA_CHEZMOI_ARGS[@]}"
+  chezmoi init "${CHEZMOI_INIT_ARGS[@]}"
   chezmoi diff --exclude=externals
 else
-  chezmoi init --apply "${CHEZMOI_INIT_ARGS[@]}" "${EXTRA_CHEZMOI_ARGS[@]}"
+  chezmoi init --apply "${CHEZMOI_INIT_ARGS[@]}"
 fi
