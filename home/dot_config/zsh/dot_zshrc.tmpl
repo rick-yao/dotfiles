@@ -1,6 +1,10 @@
 # Managed by chezmoi — edit home/dot_config/zsh/dot_zshrc.tmpl for core shell plumbing,
 # or edit ~/.config/zsh/custom.zsh directly for hot-reloaded aliases and functions.
 
+# Ensure ~/.local/bin and mise shims stay ahead of /etc/zprofile or /etc/zshrc PATH edits (e.g. legacy Nix).
+path=("$HOME/.local/bin" "$HOME/.local/share/mise/shims" $path)
+typeset -U path
+
 # --- History ---
 HISTFILE="${ZDOTDIR:-$HOME/.config/zsh}/.zsh_history"
 HISTSIZE=10000
