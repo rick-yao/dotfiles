@@ -6,7 +6,11 @@
 {{- end }}
 
 [core]
+{{- if eq .chezmoi.uid "0" }}
+	editor = vim
+{{- else }}
 	editor = nvim
+{{- end }}
 
 [init]
 	defaultBranch = main

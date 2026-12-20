@@ -43,7 +43,7 @@ alias ll="eza -laag --git-repos-no-status --classify=always --group-directories-
 alias lls="eza -laag --git-repos-no-status --classify=always --group-directories-first --time-style=long-iso -s=size --git"
 alias icat="kitty +kitten icat"
 alias nm="~/.config/my_scripts/setup_nvim_security.py"
-alias vim="nvim"
+(( $+commands[nvim] )) && alias vim="nvim"
 alias tma="tmux a"
 alias tml="tmux ls"
 alias tmk="tmux kill-server"
@@ -121,7 +121,7 @@ function sdot() {
     git -C "$dotdir" pull --rebase \
         && git -C "$dotdir" submodule update --init --recursive \
         && { ! (( $+commands[chezmoi] )) || chezmoi apply; } \
-        && neovim-restore
+        && { ! (( $+commands[nvim] )) || neovim-restore; }
 }
 
 function performace_test() {

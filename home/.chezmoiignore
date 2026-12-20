@@ -10,3 +10,7 @@
 {{- if ne .profile "workstation" }}
 .cargo/config.toml
 {{- end }}
+
+{{- if eq .chezmoi.uid "0" }}
+.config/nvim
+{{- end }}

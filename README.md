@@ -20,7 +20,7 @@
 | Profile | 适用场景 | 包含内容 |
 | --- | --- | --- |
 | `workstation`（macOS） | macOS 工作站（Apple Silicon / Intel） | `mise`（20 核心 CLI + 全部语言运行时与开发工具）+ `Brewfile`（31 个 GUI Casks + 6 个 Taps + macOS / C 库公式）+ macOS 系统偏好脚本 |
-| `workstation`（Linux） | Linux 桌面 / 服务器（x86_64 / ARM64，兼容无 root） | 普通用户装完整 `mise`（21 核心 CLI（含 `btop`）+ 语言运行时 + `1password` + 可选 `conda:ffmpeg`）+ 发行版原生包（可选 `jellyfin-ffmpeg` Intel VA-API）；有 `sudo` 时默认顺带为 `root` 独立部署轻量 `router` 档位（21 核心 CLI + Zsh/Neovim/Tmux） |
+| `workstation`（Linux） | Linux 桌面 / 服务器（x86_64 / ARM64，兼容无 root） | 普通用户装完整 `mise`（21 核心 CLI（含 `btop`）+ 语言运行时 + `1password` + 可选 `conda:ffmpeg`）+ 发行版原生包（可选 `jellyfin-ffmpeg` Intel VA-API）；有 `sudo` 时默认顺带为 `root` 独立部署轻量 `router` 档位（20 核心 CLI（不含 `neovim`）+ Zsh/Vim/Tmux） |
 | `router`（Linux） | 低配路由器 / 轻量 VPS / OpenWrt | 仅安装 `mise` 21 个核心预编译/静态 CLI（`MISE_JOBS=1`、`nice`/`ionice` 低优先级）+ 极简基础工具；不含重型语言运行时、Cargo 镜像与 Git SSH 签名；普通用户部署且有 `sudo` 时同样顺带为 `root` 部署 `router` 档位，直接以 `root` 运行则固定采用 `router` 档位 |
 
 ## 目录结构
@@ -102,7 +102,7 @@ make deploy-router-dry
 ```
 
 > **Linux `root` 行为说明（macOS 不受影响）**：
-> - 普通用户在 Linux 上部署（无论 `workstation` 还是 `router`），在可用 `sudo` 时默认会顺带把 `root` 的环境也按 `router` 档位装好（含 `rg`、`jq`、`fd`、`bat`、`eza`、`nvim`、`tmux`、`yazi`、`starship` 等 21 个核心 CLI 与 Zsh 配置，不装重型语言运行时），且会在 `/root/.local/share/chezmoi` 落地一份 `root:root` 只读快照，避免 `root` 软链指向普通用户可写目录。
+> - 普通用户在 Linux 上部署（无论 `workstation` 还是 `router`），在可用 `sudo` 时默认会顺带把 `root` 的环境也按 `router` 档位装好（含 `rg`、`jq`、`fd`、`bat`、`eza`、`tmux`、`yazi`、`starship` 等 20 个核心 CLI 与 Zsh/Vim 配置，不装 `neovim` 与重型语言运行时），且会在 `/root/.local/share/chezmoi` 落地一份 `root:root` 只读快照，避免 `root` 软链指向普通用户可写目录。
 > - 无 `sudo` 的受限容器/服务器会自动跳过；也可通过 `--no-root-router` 关闭。
 > - 直接以 `root` 身份在 Linux 上运行 `bootstrap.sh` 或 `make deploy` 时，固定只装 `router` 档位。
 > - 如需让 `sudo -i` / `su -` 默认进入 Zsh，可按需执行：`sudo chsh -s "$(command -v zsh)" root`。

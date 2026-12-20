@@ -6,7 +6,11 @@ export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 
 export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
+{{- if eq .chezmoi.uid "0" }}
+export EDITOR="vim"
+{{- else }}
 export EDITOR="nvim"
+{{- end }}
 export PNPM_HOME="$XDG_CACHE_HOME/pnpm"
 export MYVIMRC="$XDG_CONFIG_HOME/vim/vimrc"
 
