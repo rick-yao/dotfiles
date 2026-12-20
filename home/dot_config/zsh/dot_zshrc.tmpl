@@ -102,22 +102,24 @@ if [[ "$TERM" != "dumb" && "$TERM" != "linux" ]]; then
 fi
 unset _zsh_init_cache
 
-# --- Zsh plugins (managed by chezmoi externals) ---
+# --- Zsh plugins (managed by chezmoi externals; require ZLE) ---
 _zsh_plugins_dir="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
 
-# 1. fzf-tab must load after compinit and before autosuggestions/syntax-highlighting
-[[ -r "$_zsh_plugins_dir/fzf-tab/fzf-tab.plugin.zsh" ]] && source "$_zsh_plugins_dir/fzf-tab/fzf-tab.plugin.zsh"
+if [[ -o zle ]]; then
+  # 1. fzf-tab must load after compinit and before autosuggestions/syntax-highlighting
+  [[ -r "$_zsh_plugins_dir/fzf-tab/fzf-tab.plugin.zsh" ]] && source "$_zsh_plugins_dir/fzf-tab/fzf-tab.plugin.zsh"
 
-# 2. Autosuggestions
-[[ -r "$_zsh_plugins_dir/zsh-autosuggestions/zsh-autosuggestions.zsh" ]] && source "$_zsh_plugins_dir/zsh-autosuggestions/zsh-autosuggestions.zsh"
+  # 2. Autosuggestions
+  [[ -r "$_zsh_plugins_dir/zsh-autosuggestions/zsh-autosuggestions.zsh" ]] && source "$_zsh_plugins_dir/zsh-autosuggestions/zsh-autosuggestions.zsh"
 
-# 3. History substring search
-if [[ -r "$_zsh_plugins_dir/zsh-history-substring-search/zsh-history-substring-search.zsh" ]]; then
-  source "$_zsh_plugins_dir/zsh-history-substring-search/zsh-history-substring-search.zsh"
-  bindkey '^[[A' history-substring-search-up
-  bindkey '^[[B' history-substring-search-down
-  [[ -n "${terminfo[kcuu1]-}" ]] && bindkey "${terminfo[kcuu1]}" history-substring-search-up
-  [[ -n "${terminfo[kcud1]-}" ]] && bindkey "${terminfo[kcud1]}" history-substring-search-down
+  # 3. History substring search
+  if [[ -r "$_zsh_plugins_dir/zsh-history-substring-search/zsh-history-substring-search.zsh" ]]; then
+    source "$_zsh_plugins_dir/zsh-history-substring-search/zsh-history-substring-search.zsh"
+    bindkey '^[[A' history-substring-search-up
+    bindkey '^[[B' history-substring-search-down
+    [[ -n "${terminfo[kcuu1]-}" ]] && bindkey "${terminfo[kcuu1]}" history-substring-search-up
+    [[ -n "${terminfo[kcud1]-}" ]] && bindkey "${terminfo[kcud1]}" history-substring-search-down
+  fi
 fi
 
 # --- User aliases, functions, and machine-local overrides ---
@@ -125,5 +127,7 @@ fi
 [[ -r "${ZDOTDIR:-$HOME/.config/zsh}/local.zsh" ]] && source "${ZDOTDIR:-$HOME/.config/zsh}/local.zsh"
 
 # 4. Syntax highlighting must be sourced last
-[[ -r "$_zsh_plugins_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] && source "$_zsh_plugins_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+if [[ -o zle ]]; then
+  [[ -r "$_zsh_plugins_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] && source "$_zsh_plugins_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+fi
 unset _zsh_plugins_dir
