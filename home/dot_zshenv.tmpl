@@ -53,8 +53,8 @@ path=(
   "$XDG_CONFIG_HOME/my_scripts"
 )
 {{- else }}
-{{- if and (eq .profile "workstation") (eq .chezmoi.arch "amd64") (eq .linux_ffmpeg "jellyfin") }}
-# Jellyfin FFmpeg with Intel VA-API / QSV hardware acceleration
+{{- if and (eq .profile "workstation") (eq .chezmoi.arch "amd64") (or (eq .linux_ffmpeg "jellyfin") (eq .linux_ffmpeg "system")) }}
+# Intel VA-API / QSV hardware acceleration (iHD media driver)
 export LIBVA_DRIVER_NAME="iHD"
 {{- end }}
 path=(
