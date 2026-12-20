@@ -1,6 +1,6 @@
 {{- if and (eq .chezmoi.os "linux") (ne .chezmoi.uid "0") (dig "linux_root_router" true .) -}}
 #!/usr/bin/env bash
-# Syncs and applies the lightweight "router" profile (core CLI tools + Zsh/Neovim/Tmux)
+# Syncs and applies the lightweight "router" profile (core CLI tools + Zsh/Vim/Tmux)
 # to root on Linux hosts when sudo is available.
 # mise config hash: {{ include "dot_config/mise/config.toml.tmpl" | sha256sum }}
 # chezmoi config hash: {{ include ".chezmoi.toml.tmpl" | sha256sum }}
@@ -76,6 +76,12 @@ mkdir -p "$STAGE_SRC"
 cp "$SOURCE_TREE/.chezmoiroot" "$STAGE_SRC/.chezmoiroot"
 cp -R "$SOURCE_TREE/home" "$STAGE_SRC/home"
 cp -R "$SOURCE_TREE/config" "$STAGE_SRC/config"
+rm -rf \
+  "$STAGE_SRC/config/zsh/nvim-secrets.env" \
+  "$STAGE_SRC/config/zsh/API_KEYS" \
+  "$STAGE_SRC/config/zsh/local.zsh" \
+  "$STAGE_SRC/config/tmux/tmux_plugin" \
+  "$STAGE_SRC/config/nvim"
 find "$STAGE_SRC" -name .git -exec rm -rf {} +
 chown -hR 0:0 "$STAGE_SRC"
 find "$STAGE_SRC" ! -type l -exec chmod go-w {} +

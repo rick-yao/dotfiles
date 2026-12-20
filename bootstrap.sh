@@ -96,6 +96,12 @@ if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/.chezmoiroot" ]]; then
     cp "$SCRIPT_DIR/.chezmoiroot" "$STAGE_SRC/.chezmoiroot"
     cp -R "$SCRIPT_DIR/home" "$STAGE_SRC/home"
     cp -R "$SCRIPT_DIR/config" "$STAGE_SRC/config"
+    rm -rf \
+      "$STAGE_SRC/config/zsh/nvim-secrets.env" \
+      "$STAGE_SRC/config/zsh/API_KEYS" \
+      "$STAGE_SRC/config/zsh/local.zsh" \
+      "$STAGE_SRC/config/tmux/tmux_plugin" \
+      "$STAGE_SRC/config/nvim"
     find "$STAGE_SRC" -name .git -exec rm -rf {} +
     chown -hR 0:0 "$STAGE_SRC"
     find "$STAGE_SRC" ! -type l -exec chmod go-w {} +
