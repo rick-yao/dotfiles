@@ -188,5 +188,12 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    shuck = {
+      url = "github:ewhauser/shuck";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.rust-overlay.follows = "rust-overlay";
+      inputs.flake-utils.inputs.systems.follows = "systems";
+    };
   };
 }

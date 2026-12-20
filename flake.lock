@@ -39,6 +39,26 @@
     },
     "flake-utils": {
       "inputs": {
+        "systems": [
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1731533236,
+        "narHash": "sha256-l0KFg5HjrsfsO/JpG+r7fRrqm12kzFHyUHqHCVpMMbI=",
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "rev": "11707dc2f618dd54ca8739b309ec4fc024de578b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "numtide",
+        "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "flake-utils_2": {
+      "inputs": {
         "systems": "systems_2"
       },
       "locked": {
@@ -132,6 +152,7 @@
         "nix-homebrew": "nix-homebrew",
         "nixpkgs": "nixpkgs",
         "rust-overlay": "rust-overlay",
+        "shuck": "shuck",
         "systems": "systems",
         "yazi": "yazi"
       }
@@ -177,6 +198,30 @@
         "type": "github"
       }
     },
+    "shuck": {
+      "inputs": {
+        "flake-utils": "flake-utils",
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "rust-overlay": [
+          "rust-overlay"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797338991,
+        "narHash": "sha256-ewbnDiAHKcFZigpN2UJhLxiNCWgLe6F4kPEmCdUPMAo=",
+        "owner": "ewhauser",
+        "repo": "shuck",
+        "rev": "a6aa88f0fd1a77e877d3f4f42125b5f6e6778fbb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ewhauser",
+        "repo": "shuck",
+        "type": "github"
+      }
+    },
     "systems": {
       "locked": {
         "lastModified": 1791244623,
@@ -209,7 +254,7 @@
     },
     "yazi": {
       "inputs": {
-        "flake-utils": "flake-utils",
+        "flake-utils": "flake-utils_2",
         "nixpkgs": "nixpkgs_2",
         "rust-overlay": "rust-overlay_2"
       },

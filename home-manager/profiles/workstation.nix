@@ -1,10 +1,16 @@
-{pkgs, ...}: let
+{
+  inputs,
+  lib,
+  pkgs,
+  ...
+}: let
   rustToolchain = pkgs.rust-bin.stable.latest.default.override {
     extensions = [
       "rust-src"
       "rust-analyzer"
     ];
   };
+  shuckPkg = inputs.shuck.packages.${pkgs.stdenv.hostPlatform.system}.default or null;
 in {
   # Workstation layer shared by macOS and full Linux environments (excluded on router).
   programs.git = {
@@ -18,35 +24,37 @@ in {
     };
   };
 
-  home.packages = with pkgs; [
-    _7zz
-    alejandra
-    asciinema
-    axel
-    chafa
-    cowsay
-    deadnix
-    deno
-    exiftool
-    fastfetch
-    ffmpeg
-    gh
-    glow
-    gnupg
-    go
-    hyfetch
-    hyperfine
-    imagemagick
-    lua54Packages.lua
-    nixd
-    onefetch
-    ouch
-    pkg-config
-    poppler
-    protobuf
-    rustToolchain
-    zellij
-  ];
+  home.packages =
+    (with pkgs; [
+      _7zz
+      alejandra
+      asciinema
+      axel
+      chafa
+      cowsay
+      deadnix
+      deno
+      exiftool
+      fastfetch
+      ffmpeg
+      gh
+      glow
+      gnupg
+      go
+      hyfetch
+      hyperfine
+      imagemagick
+      lua54Packages.lua
+      nixd
+      onefetch
+      ouch
+      pkg-config
+      poppler
+      protobuf
+      rustToolchain
+      zellij
+    ])
+    ++ lib.optional (shuckPkg != null) shuckPkg;
 
   home.file.".cargo/config.toml".text = ''
     [source.crates-io]
