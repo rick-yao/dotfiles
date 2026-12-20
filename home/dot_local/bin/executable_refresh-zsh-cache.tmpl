@@ -17,7 +17,19 @@ export PATH="/opt/homebrew/bin:$PATH"
 
 generate_mise() {
   if command -v mise >/dev/null 2>&1; then
-    mise activate zsh > "$CACHE_DIR/mise.zsh.tmp"
+    # Strip build-time hardcoded PATH/__MISE_ORIG_PATH and synchronous startup
+    # `_mise_hook --force` / `precmd` hook so shell startup does zero forks
+    # (global tools are already available via ~/.local/share/mise/shims in ~/.zshenv,
+    # while `chpwd` hook still switches per-project environments on directory change).
+    mise activate zsh | awk '
+      /^export __MISE_ORIG_PATH='\''/ { next }
+      /^export PATH='\''/ { next }
+      /^add-zsh-hook precmd _mise_hook_precmd$/ { next }
+      /^_mise_hook --force$/ { next }
+      /^export __MISE_ZSH_ACTIVATE_PATH=/ { next }
+      /^export __MISE_ZSH_ACTIVATE_ENV=/ { next }
+      { print }
+    ' > "$CACHE_DIR/mise.zsh.tmp"
     mv "$CACHE_DIR/mise.zsh.tmp" "$CACHE_DIR/mise.zsh"
   else
     rm -f "$CACHE_DIR/mise.zsh"
