@@ -27,3 +27,13 @@ Host debian-home
 Host pve-home
 	HostName 192.168.31.210
 	User root
+
+Host ios-dev
+	HostName 192.168.31.220
+	User rick
+
+Host ios-dev-ui
+	HostName 192.168.31.220
+	User rick
+	LocalForward 7380 127.0.0.1:7380
+	ExitOnForwardFailure yes
