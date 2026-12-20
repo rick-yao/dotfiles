@@ -72,7 +72,7 @@ EOF
 }
 
 if command -v apt-get >/dev/null 2>&1; then
-  pkgs=(zsh curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
+  pkgs=(zsh vim curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
   if [[ "$PROFILE" == "workstation" ]]; then
     pkgs+=(
       axel build-essential chafa cowsay gnupg imagemagick
@@ -99,7 +99,7 @@ if command -v apt-get >/dev/null 2>&1; then
   fi
 
 elif command -v dnf >/dev/null 2>&1; then
-  pkgs=(zsh curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
+  pkgs=(zsh vim curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
   if [[ "$PROFILE" == "workstation" ]]; then
     pkgs+=(
       axel chafa gcc gcc-c++ gnupg2 ImageMagick libsecret lua
@@ -119,7 +119,7 @@ elif command -v dnf >/dev/null 2>&1; then
   $SUDO dnf install -y "${pkgs[@]}"
 
 elif command -v pacman >/dev/null 2>&1; then
-  pkgs=(zsh curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
+  pkgs=(zsh vim curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
   if [[ "$PROFILE" == "workstation" ]]; then
     pkgs+=(
       axel base-devel chafa cowsay gnupg imagemagick libsecret lua
@@ -139,7 +139,7 @@ elif command -v pacman >/dev/null 2>&1; then
   $SUDO pacman -Sy --needed --noconfirm "${pkgs[@]}"
 
 elif command -v apk >/dev/null 2>&1; then
-  pkgs=(zsh curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
+  pkgs=(zsh vim curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
   if [[ "$PROFILE" == "workstation" ]]; then
     pkgs+=(build-base chafa gnupg imagemagick libsecret lua5.4 pkgconf poppler-utils)
     if [[ "$FFMPEG_MODE" == "system" || "$FFMPEG_MODE" == "jellyfin" ]]; then
