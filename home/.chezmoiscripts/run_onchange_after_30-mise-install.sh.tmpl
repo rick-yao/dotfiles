@@ -16,6 +16,7 @@ if ! command -v mise >/dev/null 2>&1; then
   curl -fsSL https://mise.run | sh
 fi
 
+cd "$HOME"
 echo "[dotfiles] Installing tools declared in ~/.config/mise/config.toml (profile: {{ .profile }})..."
 mise trust --yes "$HOME/.config/mise/config.toml" >/dev/null 2>&1 || true
 {{- if eq .profile "router" }}
@@ -28,6 +29,6 @@ fi
 mise install --yes
 {{- end }}
 
-# Prune tools removed from config.toml and rebuild shims so stale shims do not linger.
-mise prune --tools --yes || true
+# Prune tools removed from config.toml (and forgotten/ignored configs) and rebuild shims.
+mise prune --yes || true
 mise reshim --force || true

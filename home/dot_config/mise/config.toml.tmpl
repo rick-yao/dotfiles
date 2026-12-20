@@ -7,6 +7,9 @@ idiomatic_version_file_enable_tools = ["node", "python", "go", "rust"]
 {{- if eq .profile "router" }}
 jobs = 1
 {{- end }}
+{{- if eq .chezmoi.uid "0" }}
+ignored_config_paths = ["/home"]
+{{- end }}
 
 {{- if .use_mirrors }}
 
