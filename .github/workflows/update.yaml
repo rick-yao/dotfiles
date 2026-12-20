@@ -28,19 +28,51 @@ jobs:
         with:
           submodules: "recursive"
 
-      - name: Install chezmoi
+      - name: Install validation tools (chezmoi, zsh, shellcheck)
         run: |
           mkdir -p "$HOME/.local/bin"
           sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          if ! command -v zsh >/dev/null 2>&1 || ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends zsh shellcheck
+          fi
 
-      - name: Validate shell scripts syntax
+      - name: Validate shell scripts syntax & lint
         run: |
           bash -n bootstrap.sh try-shell.sh
+          shellcheck -S warning bootstrap.sh try-shell.sh
+          zsh -n config/zsh/custom.zsh
 
       - name: Validate chezmoi templates across all profiles
         run: |
           set -euo pipefail
+
+          # Validate .chezmoi.toml.tmpl (--init) rendering across OS & UID combinations
+          test_init_config() {
+            local name="$1" os="$2" arch="$3" uid="$4" expect_profile="$5" expect_root_router="$6"
+            echo "=== Validating init config: $name ==="
+            local rendered
+            rendered="$(
+              DOTFILES_PROFILE="workstation" \
+              DOTFILES_USE_MIRRORS="true" \
+              DOTFILES_GIT_NAME="Rick Yao" \
+              DOTFILES_GIT_EMAIL="abneryaoo@gmail.com" \
+              DOTFILES_LINUX_FFMPEG="jellyfin" \
+              DOTFILES_LINUX_ROOT_ROUTER="true" \
+              DOTFILES_MACOS_DEFAULTS="true" \
+              DOTFILES_MACOS_BREW="true" \
+                chezmoi execute-template --init --source "$PWD" \
+                --override-data "{\"chezmoi\":{\"os\":\"$os\",\"arch\":\"$arch\",\"uid\":\"$uid\"}}" \
+                < home/.chezmoi.toml.tmpl
+            )"
+            python3 -c "import tomllib, sys; d = tomllib.loads(sys.stdin.read())['data']; assert d['profile'] == '$expect_profile', d; assert str(d['linux_root_router']).lower() == '$expect_root_router', d" <<< "$rendered"
+          }
+
+          test_init_config "init-mac-arm64" "darwin" "arm64" "501" "workstation" "false"
+          test_init_config "init-linux-user" "linux" "amd64" "1000" "workstation" "true"
+          test_init_config "init-linux-root" "linux" "amd64" "0" "router" "false"
+
           test_profile() {
             local name="$1" os="$2" arch="$3" profile="$4" ffmpeg="$5" uid="${6:-1000}" root_router="${7:-false}"
             local tmpdir
@@ -67,24 +99,27 @@ jobs:
             chezmoi execute-template "${flags[@]}" < home/dot_cargo/config.toml.tmpl > "$tmpdir/cargo.toml"
             python3 -c "import tomllib; tomllib.load(open('$tmpdir/cargo.toml', 'rb'))"
 
-            # Verify all core templates render cleanly
+            # Verify Zsh templates render to valid Zsh syntax
+            chezmoi execute-template "${flags[@]}" < home/dot_zshenv.tmpl | zsh -n
+            chezmoi execute-template "${flags[@]}" < home/dot_config/zsh/dot_zshrc.tmpl | zsh -n
+
+            # Verify all remaining templates render cleanly
             for tmpl in \
-              home/dot_zshenv.tmpl \
-              home/dot_config/zsh/dot_zshrc.tmpl \
               home/dot_config/git/config.tmpl \
               home/private_dot_ssh/private_config.tmpl \
-              home/dot_cargo/config.toml.tmpl \
               home/dot_config/Brewfile.tmpl \
-              home/.chezmoiexternal.toml.tmpl; do
+              home/.chezmoiexternal.toml.tmpl \
+              home/.chezmoiignore; do
               chezmoi execute-template "${flags[@]}" < "$tmpl" >/dev/null
             done
 
-            # Verify rendered bash scripts pass syntax check
+            # Verify rendered bash scripts pass syntax check & shellcheck
             for script in home/.chezmoiscripts/*.sh.tmpl home/dot_local/bin/executable_refresh-zsh-cache.tmpl; do
               local out="$tmpdir/$(basename "$script" .tmpl)"
               chezmoi execute-template "${flags[@]}" < "$script" > "$out"
               if [[ -s "$out" ]]; then
                 bash -n "$out"
+                shellcheck -S warning "$out"
               fi
             done
             rm -rf "$tmpdir"
