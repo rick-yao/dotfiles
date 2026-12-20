@@ -75,13 +75,21 @@ if [[ "$(uname -s)" == "Linux" && "$(id -u)" -eq 0 ]]; then
 fi
 
 if ! command -v chezmoi >/dev/null 2>&1; then
-  echo "[bootstrap] Installing chezmoi into ~/.local/bin..."
-  sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
+  if [[ "$(uname -s)" == "Linux" && "$(id -u)" -eq 0 && -n "${DOTFILES_USER_CHEZMOI:-}" && -f "$DOTFILES_USER_CHEZMOI" && -x "$DOTFILES_USER_CHEZMOI" ]]; then
+    install -m 0755 -o 0 -g 0 "$DOTFILES_USER_CHEZMOI" "$HOME/.local/bin/chezmoi"
+  else
+    echo "[bootstrap] Installing chezmoi into ~/.local/bin..."
+    sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
+  fi
 fi
 
 if ! command -v mise >/dev/null 2>&1; then
-  echo "[bootstrap] Installing mise into ~/.local/bin..."
-  curl -fsSL https://mise.run | sh
+  if [[ "$(uname -s)" == "Linux" && "$(id -u)" -eq 0 && -n "${DOTFILES_USER_MISE:-}" && -f "$DOTFILES_USER_MISE" && -x "$DOTFILES_USER_MISE" ]]; then
+    install -m 0755 -o 0 -g 0 "$DOTFILES_USER_MISE" "$HOME/.local/bin/mise"
+  else
+    echo "[bootstrap] Installing mise into ~/.local/bin..."
+    curl -fsSL https://mise.run | sh
+  fi
 fi
 
 # Use local repository if running from a cloned checkout; otherwise clone via chezmoi.
