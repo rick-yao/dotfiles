@@ -29,6 +29,6 @@ if [[ -x "$BREW_BIN" ]]; then
 fi
 
 echo "[dotfiles] Syncing Homebrew packages from ~/.config/Brewfile..."
-brew bundle install --file="$HOME/.config/Brewfile"
+brew bundle install --no-upgrade --file="$HOME/.config/Brewfile"
 brew bundle cleanup --file="$HOME/.config/Brewfile" --force --zap --formula --cask --tap
 {{- end -}}
