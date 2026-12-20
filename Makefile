@@ -64,7 +64,9 @@ update:
 upgrade-tools:
 	mise upgrade --yes
 	@if command -v brew >/dev/null 2>&1; then \
-		brew update && brew upgrade && brew bundle --file="$$HOME/.config/Brewfile" --cleanup --zap; \
+		brew update && brew upgrade && \
+		brew bundle install --file="$$HOME/.config/Brewfile" && \
+		brew bundle cleanup --file="$$HOME/.config/Brewfile" --force --zap --formula --cask --tap; \
 	fi
 
 self-upgrade:

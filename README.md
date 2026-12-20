@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | **配置模板、软链、插件与生命周期** | **chezmoi** | 多端条件模板、热编辑软链（`workingTree`）、Zsh 插件与 `tpm` 外部资源管理、变更钩子脚本 |
 | **跨平台 CLI 与语言运行时** | **mise** | 统一管理三端核心 CLI（Aqua / GitHub Releases 预编译二进制）、长尾工具（`shuck`、`ouch`、`tailspin`）及语言运行时（Node/Python/uv/Go/Rust/Deno/Bun） |
-| **macOS GUI 与系统偏好** | **原生 Brewfile + defaults 脚本** | `brew bundle --cleanup --zap` 声明式管理 taps/brews/casks；幂等脚本管理 Dock/Finder/NSGlobalDomain 与 TouchID/WatchID sudo |
+| **macOS GUI 与系统偏好** | **原生 Brewfile + defaults 脚本** | `brew bundle install` + `brew bundle cleanup --force --zap` 声明式管理 taps/brews/casks；幂等脚本管理 Dock/Finder/NSGlobalDomain 与 TouchID/WatchID sudo |
 | **Linux 原生工具与硬件加速** | **distro 包管理器 / jellyfin-ffmpeg / mise conda** | 按发行版与机器选择 `jellyfin`（Ubuntu/Debian Intel VA-API）、`mise-conda`（跨发行版无 root）或 `system` |
 
 ## 支持档位
