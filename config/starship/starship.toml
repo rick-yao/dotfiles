@@ -44,3 +44,6 @@
 # [python]
 # format = "[$virtualenv]($style) "
 # style = "bright-black"
+
+[swift]
+disabled = true
