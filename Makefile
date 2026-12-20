@@ -102,6 +102,7 @@ gc-mac:
 		if [ -e "$$p" ]; then nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
 	done
 	rm -rf "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/tarball-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/eval-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/gitv*
+	sudo sh -c 'rm -rf /var/root/.cache/nix/tarball-cache* /var/root/.cache/nix/eval-cache* /var/root/.cache/nix/gitv*'
 	sudo -H nix-store --gc --option keep-outputs false --option keep-derivations false
 	@if command -v brew >/dev/null 2>&1; then \
 		brew cleanup -s --prune=all; \
