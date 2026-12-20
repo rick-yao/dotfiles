@@ -6,8 +6,6 @@
 .config/alacritty
 .config/ghostty
 .config/kitty
-.config/skhd
-.config/yabai
 {{- end }}
 
 {{- if ne .profile "workstation" }}

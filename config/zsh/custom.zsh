@@ -142,18 +142,6 @@ function convert_to_hevc() {
   echo "Output generated: $output_filename"
 }
 
-function cycle() {
-	local win
-	win=$(yabai -m query --windows --window last | jq '.id')
-
-	while : ; do
-    	yabai -m window "$win" --swap prev &> /dev/null
-    	if [[ $? -eq 1 ]]; then
-        	break
-    	fi
-	done
-}
-
 function f() {
 	local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
 	yazi "$@" --cwd-file="$tmp"

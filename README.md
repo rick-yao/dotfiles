@@ -39,7 +39,7 @@
 │   ├── yazi/ atuin/ bat/ dust/ vim/ pip/ npm/     # 跨平台应用配置
 │   ├── ssh/sshconfig                              # 附加 SSH Host 配置（由 ~/.ssh/config 引入）
 │   ├── my_scripts/                                # 自定义可执行脚本（clean_up / rrm / rssh / setup_nvim_security.py）
-│   └── alacritty/ ghostty/ kitty/ skhd/ yabai/    # macOS 专属 GUI 配置（Linux 自动忽略）
+│   └── alacritty/ ghostty/ kitty/                 # macOS 专属 GUI 配置（Linux 自动忽略）
 ├── home/                                          # chezmoi 源状态目录
 │   ├── .chezmoi.toml.tmpl                         # 首次 init 交互式配置与 sourceDir 持久化（支持环境变量无交互覆盖）
 │   ├── .chezmoiexternal.toml.tmpl                 # 自动拉取 4 个 Zsh 插件与 tmux tpm（7 天自动刷新）
