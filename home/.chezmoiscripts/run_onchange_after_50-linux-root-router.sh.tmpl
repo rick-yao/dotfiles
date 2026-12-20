@@ -13,6 +13,10 @@
 # settings: mirrors={{ .use_mirrors }} git_name={{ .git_name | sha256sum }} git_email={{ .git_email | sha256sum }}
 set -euo pipefail
 
+if [[ "${DOTFILES_SKIP_ROOT_ROUTER:-0}" == "1" ]]; then
+  exit 0
+fi
+
 if [[ "$(id -u)" -eq 0 ]]; then
   exit 0
 fi

@@ -109,7 +109,7 @@ reconfigure:
 update:
 	git pull --rebase
 	git submodule update --init --recursive
-	chezmoi apply --refresh-externals
+	DOTFILES_SKIP_ROOT_ROUTER=1 chezmoi apply --refresh-externals
 	@if [ "$$(uname -s)" = "Linux" ] && [ "$$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then \
 		if command -v chezmoi >/dev/null 2>&1 && [ "$$(chezmoi execute-template '{{ dig "linux_root_router" false . }}' 2>/dev/null)" = "true" ]; then \
 			if [ -t 0 ] || sudo -n true 2>/dev/null; then \
