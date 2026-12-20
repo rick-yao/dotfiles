@@ -150,12 +150,6 @@ elif command -v apk >/dev/null 2>&1; then
   echo "[dotfiles] Installing native apk packages (${PROFILE})..."
   $SUDO apk add --no-cache "${pkgs[@]}"
 
-elif command -v opkg >/dev/null 2>&1; then
-  # Lightweight OpenWrt router support
-  echo "[dotfiles] Installing minimal opkg packages for router..."
-  $SUDO opkg update
-  $SUDO opkg install zsh curl ca-bundle git htop iperf3 ncdu unzip wget-ssl || true
-
 else
   echo "[dotfiles] Unsupported Linux package manager; skipping native package install."
 fi

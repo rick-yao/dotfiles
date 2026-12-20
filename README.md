@@ -1,6 +1,6 @@
 # Rick's Dotfiles
 
-基于 **chezmoi + mise + Homebrew (Brewfile)** 的轻量级跨平台开发环境配置。零守护进程、无需 Nix 或 root 前置依赖，一套仓库覆盖 **macOS（Apple Silicon / Intel）**、**Linux 桌面 / 服务器（含无 root 环境与容器）** 与 **低配 Linux 路由器 / OpenWrt**。
+基于 **chezmoi + mise + Homebrew (Brewfile)** 的轻量级跨平台开发环境配置。零守护进程、无需 Nix 或 root 前置依赖，一套仓库覆盖 **macOS（Apple Silicon / Intel）**、**Linux 桌面 / 服务器（含无 root 环境与容器）** 与 **轻量 Linux 软路由 / 低配 VPS**。
 
 ## 架构设计
 
@@ -11,7 +11,7 @@
 | **配置模板、软链、插件与钩子** | **chezmoi** | 多端条件模板、动态 `workingTree` 热编辑软链、Zsh 插件与 `tmux/tpm` 外部资源管理、幂等变更脚本 |
 | **跨平台 CLI 与语言运行时** | **mise** | 统一管理三端核心 CLI（Aqua / GitHub Releases 预编译二进制）、长尾工具（`shuck`、`ouch`、`tailspin`、`asciinema`）及语言运行时（Node / pnpm / yarn / Bun / Deno / Python / uv / Go / Rust） |
 | **macOS GUI 与系统偏好** | **原生 Brewfile + defaults 脚本** | `brew bundle install --no-upgrade` + `brew bundle cleanup --force --zap --formula --cask --tap` 管理 Taps / Formulae / Casks；幂等脚本配置 Dock / Finder / NSGlobalDomain 与 TouchID / WatchID sudo |
-| **Linux 原生工具与硬件加速** | **系统包管理器 / jellyfin-ffmpeg / mise conda** | 支持 `apt` / `dnf` / `pacman` / `apk` / `opkg`（无 root 自动安全跳过）；支持 `jellyfin`（Ubuntu/Debian Intel VA-API）、`mise-conda`（跨发行版无 root）与 `system` 三种 FFmpeg 方案 |
+| **Linux 原生工具与硬件加速** | **系统包管理器 / jellyfin-ffmpeg / mise conda** | 支持 `apt` / `dnf` / `pacman` / `apk`（无 root 自动安全跳过）；支持 `jellyfin`（Ubuntu/Debian Intel VA-API/QSV）、`mise-conda`（跨发行版无 root）与 `system` 三种 FFmpeg 方案 |
 
 ## 支持档位（Profile）
 
@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | `workstation`（macOS） | macOS 工作站（Apple Silicon / Intel） | `mise`（20 核心 CLI + 全部语言运行时与开发工具）+ `Brewfile`（31 个 GUI Casks + 6 个 Taps + macOS / C 库公式）+ macOS 系统偏好脚本 |
 | `workstation`（Linux） | Linux 桌面 / 服务器（x86_64 / ARM64，兼容无 root） | 普通用户装完整 `mise`（21 核心 CLI（含 `btop`）+ 语言运行时 + `1password` + 可选 `conda:ffmpeg`）+ 发行版原生包（可选 `jellyfin-ffmpeg` Intel VA-API）；有 `sudo` 时默认顺带为 `root` 独立部署轻量 `router` 档位（20 核心 CLI（不含 `neovim`）+ Zsh/Vim/Tmux） |
-| `router`（Linux） | 低配路由器 / 轻量 VPS / OpenWrt | 仅安装 `mise` 21 个核心预编译/静态 CLI（`MISE_JOBS=1`、`nice`/`ionice` 低优先级）+ 极简基础工具；不含重型语言运行时、Cargo 镜像与 Git SSH 签名；普通用户部署且有 `sudo` 时同样顺带为 `root` 部署 `router` 档位，直接以 `root` 运行则固定采用 `router` 档位 |
+| `router`（Linux） | 轻量 Linux 软路由 / 低配 VPS | 仅安装 `mise` 21 个核心预编译/静态 CLI（`MISE_JOBS=1`、`nice`/`ionice` 低优先级）+ 极简基础工具；不含重型语言运行时、Cargo 镜像与 Git SSH 签名；普通用户部署且有 `sudo` 时同样顺带为 `root` 部署 `router` 档位（不含 `neovim`），直接以 `root` 运行则固定采用 `router` 档位 |
 
 ## 目录结构
 
@@ -80,7 +80,7 @@ cd ~/dotfiles
 # macOS / Linux 桌面与服务器（workstation）
 make deploy
 
-# 低配 Linux 路由器 / OpenWrt / 轻量 VPS（router）
+# 轻量 Linux 软路由 / 低配 VPS（router）
 make deploy-router
 
 # 干跑预览变更（不改任何文件）
