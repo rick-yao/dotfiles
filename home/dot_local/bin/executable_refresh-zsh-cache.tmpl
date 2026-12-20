@@ -90,7 +90,7 @@ generate_starship() {
     local cfg="${STARSHIP_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml}"
     local prompt2 sq="'"
     TERM=xterm-256color STARSHIP_SHELL=zsh STARSHIP_CONFIG="$cfg" \
-      starship init zsh --print-full-init | grep -v -- '--continuation' > "$CACHE_DIR/starship.zsh.tmp"
+      starship init zsh --print-full-init | awk '!/--continuation/' > "$CACHE_DIR/starship.zsh.tmp"
     prompt2="$(TERM=xterm-256color STARSHIP_SHELL=zsh STARSHIP_CONFIG="$cfg" starship prompt --continuation)"
     printf "PROMPT2='%s'\n" "${prompt2//$sq/$sq\\$sq$sq}" >> "$CACHE_DIR/starship.zsh.tmp"
     mv "$CACHE_DIR/starship.zsh.tmp" "$CACHE_DIR/starship.zsh"
