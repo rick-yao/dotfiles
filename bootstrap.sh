@@ -140,8 +140,8 @@ if [[ "${#EXTRA_CHEZMOI_ARGS[@]}" -gt 0 ]]; then
 fi
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
-  chezmoi init "${CHEZMOI_INIT_ARGS[@]}"
+  chezmoi init --progress=false "${CHEZMOI_INIT_ARGS[@]}"
   chezmoi diff --exclude=externals
 else
-  chezmoi init --apply "${CHEZMOI_INIT_ARGS[@]}"
+  chezmoi init --apply --progress=false "${CHEZMOI_INIT_ARGS[@]}"
 fi

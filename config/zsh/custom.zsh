@@ -120,7 +120,7 @@ function sdot() {
 
     git -C "$dotdir" pull --rebase \
         && git -C "$dotdir" submodule update --init --recursive \
-        && { ! (( $+commands[chezmoi] )) || chezmoi apply; } \
+        && { ! (( $+commands[chezmoi] )) || chezmoi apply --progress=false; } \
         && { ! (( $+commands[nvim] )) || neovim-restore; }
 }
 

@@ -99,19 +99,19 @@ rerun-linux-scripts:
 	else \
 		chezmoi state delete --bucket=entryState --key="$$HOME/.chezmoiscripts/25-linux-packages.sh" 2>/dev/null || true; \
 		chezmoi state delete --bucket=entryState --key="$$HOME/.chezmoiscripts/50-linux-root-router.sh" 2>/dev/null || true; \
-		chezmoi apply; \
+		chezmoi apply --progress=false; \
 	fi
 
 apply:
-	chezmoi apply
+	chezmoi apply --progress=false
 
 reconfigure:
-	chezmoi init --source "$(REPO_DIR)" --prompt
+	chezmoi init --progress=false --source "$(REPO_DIR)" --prompt
 
 update:
 	git pull --rebase
 	git submodule update --init --recursive
-	DOTFILES_SKIP_ROOT_ROUTER=1 chezmoi apply --refresh-externals
+	DOTFILES_SKIP_ROOT_ROUTER=1 chezmoi apply --progress=false --refresh-externals
 	@if [ "$$(uname -s)" = "Linux" ] && [ "$$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then \
 		if command -v chezmoi >/dev/null 2>&1 && [ "$$(chezmoi execute-template '{{ dig "linux_root_router" false . }}' 2>/dev/null)" = "true" ]; then \
 			if [ -t 0 ] || sudo -n true 2>/dev/null; then \

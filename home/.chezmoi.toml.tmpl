@@ -72,6 +72,9 @@
 {{- end -}}
 
 sourceDir = {{ .chezmoi.workingTree | quote }}
+# Disable Bubbletea progress bar so chezmoi never leaves the TTY in raw mode (-opost/-icrnl/-isig)
+# when run_* scripts prompt interactively for sudo passwords.
+progress = false
 
 [data]
     profile = {{ $profile | quote }}
