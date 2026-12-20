@@ -3,7 +3,7 @@ REPO_DIR := $(CURDIR)
 PATH := $(HOME)/.local/bin:$(HOME)/.local/share/mise/shims:$(PATH)
 export PATH
 
-.PHONY: help bootstrap try-shell clean-preview deploy deploy-dry deploy-router deploy-router-dry \
+.PHONY: help bootstrap deploy deploy-dry deploy-router deploy-router-dry \
 	deploy-root rerun-linux-scripts diff apply reconfigure update upgrade-tools self-upgrade refresh-cache gc doctor
 
 # Helper: run a shell snippet as root on Linux when linux_root_router is enabled and sudo is usable.
@@ -28,8 +28,6 @@ endef
 
 help:
 	@echo "Available targets:"
-	@echo "  make try-shell          Build & enter isolated Nix-free preview Zsh (zsh-new)"
-	@echo "  make clean-preview      Remove isolated preview environment & zsh-new"
 	@echo "  make deploy             Bootstrap & apply workstation config (macOS / Linux; Linux also provisions root as router)"
 	@echo "  make deploy-dry         Preview workstation changes without applying"
 	@echo "  make deploy-router      Bootstrap & apply lightweight router profile (Linux also provisions root as router)"
@@ -48,12 +46,6 @@ help:
 
 bootstrap:
 	./bootstrap.sh
-
-try-shell:
-	./try-shell.sh
-
-clean-preview:
-	./try-shell.sh --clean
 
 deploy:
 	./bootstrap.sh --profile workstation

@@ -40,8 +40,8 @@ jobs:
 
       - name: Validate shell scripts syntax & lint
         run: |
-          bash -n bootstrap.sh try-shell.sh
-          shellcheck -S warning bootstrap.sh try-shell.sh
+          bash -n bootstrap.sh
+          shellcheck -S warning bootstrap.sh
           zsh -n config/zsh/custom.zsh
 
       - name: Validate chezmoi templates across all profiles

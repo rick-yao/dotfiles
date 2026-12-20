@@ -29,7 +29,6 @@
 .
 ├── .chezmoiroot                                   # 指定 chezmoi 源目录为 home/
 ├── bootstrap.sh                                   # 零依赖一键冷启动脚本（自动安装 chezmoi + mise 并部署）
-├── try-shell.sh                                   # 零侵入隔离预览脚本（生成 ~/.local/bin/zsh-new，不改真实 $HOME）
 ├── Makefile                                       # 统一部署、预览、升级、自更新、清理与体检入口
 ├── config/                                        # 原生应用配置（由 chezmoi 动态软链到 ~/.config，修改即生效）
 │   ├── nvim/                                      # git submodule (rick-yao/rick.nvim)
@@ -107,18 +106,6 @@ make deploy-router-dry
 > - 直接以 `root` 身份在 Linux 上运行 `bootstrap.sh` 或 `make deploy` 时，固定只装 `router` 档位。
 > - 如需让 `sudo -i` / `su -` 默认进入 Zsh，可按需执行：`sudo chsh -s "$(command -v zsh)" root`。
 
-#### 方式 C：零侵入隔离试运行（不影响现有 `$HOME`）
-
-如果想在不修改现有 `~/.zshenv`、`~/.config/*`、Homebrew 或旧 Nix 环境的前提下先试用新 Zsh：
-
-```bash
-make try-shell                  # 完整 workstation 预览并进入 zsh-new
-./try-shell.sh --profile router # 仅装 21 个核心 CLI 快速预览
-
-~/.local/bin/zsh-new            # 之后随时进入隔离的新 Zsh（exit 即退回原环境）
-make clean-preview              # 清理预览环境与 zsh-new
-```
-
 ### 3. 首次配置项说明
 
 首次 `chezmoi init` 会生成 `~/.config/chezmoi/chezmoi.toml` 并记住以下选项（后续可用 `make reconfigure` 重新修改，也可通过对应环境变量无交互覆盖）：
@@ -179,8 +166,8 @@ make clean-preview              # 清理预览环境与 zsh-new
 | `make deploy` / `make deploy-dry` | 部署 / 干跑 `workstation` 配置（自动识别 macOS / Linux） |
 | `make deploy-router` / `make deploy-router-dry` | 部署 / 干跑轻量 `router` 配置（Linux 非 root 默认顺带为 `root` 部署 `router`） |
 | `make deploy-root` | 仅 Linux：手动同步并为 `root` 部署轻量 `router` 配置 |
+| `make rerun-linux-scripts` | 仅 Linux：强制重跑需 `sudo` 的原生包与 `root` 配置脚本 |
 | `make bootstrap` | 交互式引导初始化与部署 |
-| `make try-shell` / `make clean-preview` | 构建并进入 / 清理零侵入隔离预览入口 `zsh-new` |
 | `make diff` / `make apply` | 预览 / 应用 `chezmoi` 变更 |
 | `make reconfigure` | 重新执行交互式机器配置（切换 profile / 镜像 / FFmpeg 方案） |
 | `make update` | 全量同步仓库、子模块、外部插件并升级全部工具 |
@@ -199,11 +186,6 @@ make clean-preview              # 清理预览环境与 zsh-new
 - **惰性 `mise` 激活**：裁剪了 `mise activate zsh` 启动期同步 `_mise_hook --force` 与硬编码 `PATH`，全局工具直接走 `~/.zshenv` 中的 `mise/shims`，切入项目目录时由 `chpwd` 钩子动态切换版本；
 - **热编辑自动失效**：`~/.config/starship.toml` 修改后，下次启动 Zsh 会通过纯 Zsh `zstat` 自动重编译 `starship.zsh`；
 - **静态 Homebrew 环境**：按 `arm64` (`/opt/homebrew`) / `amd64` (`/usr/local`) 动态生成，免去启动期 `brew shellenv` 子进程，且保持 `FPATH` 非导出避免嵌套 Shell 冲突。
-
-## 从旧 Nix 环境迁移说明
-
-- **平滑迁移**：首次运行 `chezmoi apply` 会自动清理可能遮蔽 `~/.config/git/config` 的旧 `~/.gitconfig`，并自动将 `~/.config/zsh-nix/.zsh_history` 迁移到 `~/.config/zsh/.zsh_history`。
-- **`nix-homebrew` 过渡兼容**：`dot_zshenv.tmpl` 会自动检测 `/opt/homebrew/Library/.homebrew-is-managed-by-nix`；后续决定彻底卸载 Nix / `/nix` 前，重新执行一次 Homebrew 官方安装脚本即可将 `/opt/homebrew/Library/Homebrew` 无损切回原生 Git 仓库（保留所有已安装的 `Cellar` 与 `Caskroom`）。
 
 ## 自动校验与更新 CI
 

@@ -11,7 +11,9 @@ export EDITOR="vim"
 {{- else }}
 export EDITOR="nvim"
 {{- end }}
+{{- if eq .profile "workstation" }}
 export PNPM_HOME="$XDG_CACHE_HOME/pnpm"
+{{- end }}
 export MYVIMRC="$XDG_CONFIG_HOME/vim/vimrc"
 
 {{- if eq .chezmoi.os "darwin" }}
@@ -26,14 +28,9 @@ export MYVIMRC="$XDG_CONFIG_HOME/vim/vimrc"
 # and keeps FPATH unexported so nested zsh shells do not mismatch compinit)
 export HOMEBREW_PREFIX="{{ $brewPrefix }}"
 export HOMEBREW_CELLAR="{{ $brewPrefix }}/Cellar"
-if [[ -d "{{ $brewPrefix }}/Library/.homebrew-is-managed-by-nix" ]]; then
-  export HOMEBREW_REPOSITORY="{{ $brewPrefix }}/Library/.homebrew-is-managed-by-nix"
-else
-  export HOMEBREW_REPOSITORY="{{ $brewRepo }}"
-fi
+export HOMEBREW_REPOSITORY="{{ $brewRepo }}"
 fpath=("{{ $brewPrefix }}/share/zsh/site-functions" $fpath)
 typeset +x FPATH
-export PATH="{{ $brewPrefix }}/bin:{{ $brewPrefix }}/sbin${PATH+:$PATH}"
 [[ -z "${MANPATH-}" ]] || { export MANPATH="${MANPATH%"${MANPATH##*[!:]}"}"; export MANPATH=":${MANPATH#"${MANPATH%%[!:]*}"}"; }
 [[ ":${INFOPATH:-}:" != *":{{ $brewPrefix }}/share/info:"* ]] && export INFOPATH="{{ $brewPrefix }}/share/info:${INFOPATH:-}"
 
@@ -42,10 +39,14 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 path=(
   "$HOME/.local/bin"
   "$HOME/.local/share/mise/shims"
+{{- if eq .profile "workstation" }}
   "$HOME/.cargo/bin"
   "$HOME/.bun/bin"
   "$PNPM_HOME"
+{{- end }}
   "/Library/Developer/CommandLineTools/usr/bin"
+  "{{ $brewPrefix }}/bin"
+  "{{ $brewPrefix }}/sbin"
   $path
   "$ANDROID_HOME/emulator"
   "$ANDROID_HOME/platform-tools"
@@ -59,12 +60,14 @@ export LIBVA_DRIVER_NAME="iHD"
 path=(
   "$HOME/.local/bin"
   "$HOME/.local/share/mise/shims"
-  {{- if and (eq .profile "workstation") (eq .linux_ffmpeg "jellyfin") }}
+{{- if and (eq .profile "workstation") (eq .linux_ffmpeg "jellyfin") }}
   "/usr/lib/jellyfin-ffmpeg"
-  {{- end }}
+{{- end }}
+{{- if eq .profile "workstation" }}
   "$HOME/.cargo/bin"
   "$HOME/.bun/bin"
   "$PNPM_HOME"
+{{- end }}
   $path
   "$XDG_CONFIG_HOME/my_scripts"
 )
