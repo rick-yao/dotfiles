@@ -20,8 +20,8 @@
 | Profile | 适用场景 | 包含内容 |
 | --- | --- | --- |
 | `workstation`（macOS） | macOS 工作站（Apple Silicon / Intel） | `mise`（20 核心 CLI + 全部语言运行时与开发工具）+ `Brewfile`（31 个 GUI Casks + 6 个 Taps + macOS / C 库公式）+ macOS 系统偏好脚本 |
-| `workstation`（Linux） | Linux 桌面 / 服务器（x86_64 / ARM64，兼容无 root） | `mise`（21 核心 CLI（含 `btop`）+ 语言运行时 + `1password` + 可选 `conda:ffmpeg`）+ 发行版原生包（可选 `jellyfin-ffmpeg` Intel VA-API） |
-| `router`（Linux） | 低配路由器 / 轻量 VPS / OpenWrt | 仅安装 `mise` 21 个核心预编译/静态 CLI（`MISE_JOBS=1`、`nice`/`ionice` 低优先级）+ 极简基础工具；不含重型语言运行时、Cargo 镜像与 Git SSH 签名 |
+| `workstation`（Linux） | Linux 桌面 / 服务器（x86_64 / ARM64，兼容无 root） | 普通用户装完整 `mise`（21 核心 CLI（含 `btop`）+ 语言运行时 + `1password` + 可选 `conda:ffmpeg`）+ 发行版原生包（可选 `jellyfin-ffmpeg` Intel VA-API）；有 `sudo` 时默认顺带为 `root` 独立部署轻量 `router` 档位（21 核心 CLI + Zsh/Neovim/Tmux） |
+| `router`（Linux） | 低配路由器 / 轻量 VPS / OpenWrt | 仅安装 `mise` 21 个核心预编译/静态 CLI（`MISE_JOBS=1`、`nice`/`ionice` 低优先级）+ 极简基础工具；不含重型语言运行时、Cargo 镜像与 Git SSH 签名；普通用户部署且有 `sudo` 时同样顺带为 `root` 部署 `router` 档位，直接以 `root` 运行则固定采用 `router` 档位 |
 
 ## 目录结构
 
@@ -59,8 +59,9 @@
 │       ├── run_onchange_after_20-brew-bundle.sh.tmpl     # macOS brew bundle install --no-upgrade + cleanup
 │       ├── run_onchange_after_25-linux-packages.sh.tmpl  # Linux 发行版原生包与 jellyfin-ffmpeg（无 root 自动跳过）
 │       ├── run_onchange_after_30-mise-install.sh.tmpl    # 自动 mise trust 并安装全部声明工具
-│       └── run_onchange_after_40-zsh-cache.sh.tmpl       # 工具变更后自动刷新 Zsh 预编译缓存
-└── .github/workflows/update.yaml                  # 校验 5 组平台模板/TOML/脚本 + 每日自动更新 nvim 子模块
+│       ├── run_onchange_after_40-zsh-cache.sh.tmpl       # 工具变更后自动刷新 Zsh 预编译缓存
+│       └── run_onchange_after_50-linux-root-router.sh.tmpl # Linux 非 root 环境下自动为 root 部署轻量 router 档位（无 sudo 安全跳过）
+└── .github/workflows/update.yaml                  # 校验 6 组平台模板/TOML/脚本 + 每日自动更新 nvim 子模块
 ```
 
 ## 快速开始
@@ -96,9 +97,15 @@ make deploy-router-dry
 
 # 无交互一行指定（适合新 Linux 服务器或自动化脚本）
 ./bootstrap.sh --profile workstation --ffmpeg jellyfin --mirrors
-./bootstrap.sh --profile workstation --ffmpeg mise-conda --no-mirrors
+./bootstrap.sh --profile workstation --ffmpeg mise-conda --no-mirrors --no-root-router
 ./bootstrap.sh --profile router
 ```
+
+> **Linux `root` 行为说明（macOS 不受影响）**：
+> - 普通用户在 Linux 上部署（无论 `workstation` 还是 `router`），在可用 `sudo` 时默认会顺带把 `root` 的环境也按 `router` 档位装好（含 `rg`、`jq`、`fd`、`bat`、`eza`、`nvim`、`tmux`、`yazi`、`starship` 等 21 个核心 CLI 与 Zsh 配置，不装重型语言运行时），且会在 `/root/.local/share/chezmoi` 落地一份 `root:root` 只读快照，避免 `root` 软链指向普通用户可写目录。
+> - 无 `sudo` 的受限容器/服务器会自动跳过；也可通过 `--no-root-router` 关闭。
+> - 直接以 `root` 身份在 Linux 上运行 `bootstrap.sh` 或 `make deploy` 时，固定只装 `router` 档位。
+> - 如需让 `sudo -i` / `su -` 默认进入 Zsh，可按需执行：`sudo chsh -s "$(command -v zsh)" root`。
 
 #### 方式 C：零侵入隔离试运行（不影响现有 `$HOME`）
 
@@ -122,6 +129,7 @@ make clean-preview              # 清理预览环境与 zsh-new
 | `use_mirrors` | `DOTFILES_USE_MIRRORS` | `true`（默认）/ `false`。开启后启用 Cargo/Rustup `rsproxy.cn`、conda-forge 清华源（注：Homebrew 7 因 OCI `bottle_manifest` 机制固定走官方上游；pip / npm 镜像在 `config/` 中独立配置） |
 | `git_name` / `git_email` | `DOTFILES_GIT_NAME` / `DOTFILES_GIT_EMAIL` | Git 全局提交身份（`~/work/` 下会自动通过 `includeIf` 加载 `~/work/.gitconfig`） |
 | `linux_ffmpeg` | `DOTFILES_LINUX_FFMPEG` | 仅 Linux workstation：`jellyfin`（Debian/Ubuntu x86_64 默认，含最新 Intel VA-API/QSV 驱动）、`mise-conda`（跨发行版无 root）、`system`（发行版原生）、`none` |
+| `linux_root_router` | `DOTFILES_LINUX_ROOT_ROUTER` | 仅 Linux 非 root：`true`（默认，顺带为 `root` 独立安装轻量 `router` 档位）/ `false` |
 | `macos_defaults` / `macos_brew` | `DOTFILES_MACOS_DEFAULTS` / `DOTFILES_MACOS_BREW` | 仅 macOS：是否执行系统偏好脚本与 Homebrew Brewfile 同步 |
 
 ## 日常使用与软件升级
@@ -169,7 +177,8 @@ make clean-preview              # 清理预览环境与 zsh-new
 | 命令 | 说明 |
 | --- | --- |
 | `make deploy` / `make deploy-dry` | 部署 / 干跑 `workstation` 配置（自动识别 macOS / Linux） |
-| `make deploy-router` / `make deploy-router-dry` | 部署 / 干跑轻量 `router` 配置 |
+| `make deploy-router` / `make deploy-router-dry` | 部署 / 干跑轻量 `router` 配置（Linux 非 root 默认顺带为 `root` 部署 `router`） |
+| `make deploy-root` | 仅 Linux：手动同步并为 `root` 部署轻量 `router` 配置 |
 | `make bootstrap` | 交互式引导初始化与部署 |
 | `make try-shell` / `make clean-preview` | 构建并进入 / 清理零侵入隔离预览入口 `zsh-new` |
 | `make diff` / `make apply` | 预览 / 应用 `chezmoi` 变更 |
@@ -199,5 +208,5 @@ make clean-preview              # 清理预览环境与 zsh-new
 ## 自动校验与更新 CI
 
 [.github/workflows/update.yaml](.github/workflows/update.yaml) 提供两项自动化保障：
-1. **全平台校验（`push` / `pull_request` / 定时任务前）**：在 CI 中使用 `chezmoi` 渲染 5 组目标组合（`mac-arm64`、`mac-amd64`、`linux-jellyfin`、`linux-conda`、`router-arm64`），逐一校验 `mise.toml` / `cargo/config.toml` 的 TOML 合法性与所有渲染后 Bash 脚本的语法。
+1. **全平台校验（`push` / `pull_request` / 定时任务前）**：在 CI 中使用 `chezmoi` 渲染 6 组目标组合（`mac-arm64`、`mac-amd64`、`linux-jellyfin`、`linux-conda`、`router-arm64`、`linux-root-router`），逐一校验 `mise.toml` / `cargo/config.toml` 的 TOML 合法性与所有渲染后 Bash 脚本的语法。
 2. **自动同步 Neovim 子模块**：每日 UTC 17:00（或由 `rick.nvim` 触发 `neovim-deps-updated` 事件）自动更新 `config/nvim` 子模块并推送至 `main`。

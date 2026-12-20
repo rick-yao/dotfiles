@@ -1,6 +1,10 @@
-{{- /* Machine profile: "workstation" (macOS / Linux desktop & server) or "router" (lightweight Linux) */ -}}
+{{- /* Machine profile: "workstation" (macOS / Linux desktop & server) or "router" (lightweight Linux).
+     On Linux, root always uses the lightweight "router" profile (core CLI tools only, no heavy runtimes). */ -}}
+{{- $isLinuxRoot := and (eq .chezmoi.os "linux") (eq .chezmoi.uid "0") -}}
 {{- $profile := env "DOTFILES_PROFILE" -}}
-{{- if eq $profile "" -}}
+{{- if $isLinuxRoot -}}
+{{-   $profile = "router" -}}
+{{- else if eq $profile "" -}}
 {{-   $profile = promptChoiceOnce . "profile" "Select machine profile" (list "workstation" "router") "workstation" -}}
 {{- end -}}
 
@@ -41,6 +45,16 @@
 {{-   end -}}
 {{- end -}}
 
+{{- /* On Linux non-root hosts, optionally also install the lightweight "router" profile for root */ -}}
+{{- $linuxRootRouter := false -}}
+{{- if and (eq .chezmoi.os "linux") (not $isLinuxRoot) -}}
+{{-   if ne (env "DOTFILES_LINUX_ROOT_ROUTER") "" -}}
+{{-     $linuxRootRouter = eq (env "DOTFILES_LINUX_ROOT_ROUTER") "true" -}}
+{{-   else -}}
+{{-     $linuxRootRouter = promptBoolOnce . "linux_root_router" "Also install router profile for root (requires sudo)" true -}}
+{{-   end -}}
+{{- end -}}
+
 {{- /* macOS optional toggles */ -}}
 {{- $macosDefaults := true -}}
 {{- $macosBrew := true -}}
@@ -65,5 +79,6 @@ sourceDir = {{ .chezmoi.workingTree | quote }}
     git_name = {{ $gitName | quote }}
     git_email = {{ $gitEmail | quote }}
     linux_ffmpeg = {{ $linuxFfmpeg | quote }}
+    linux_root_router = {{ $linuxRootRouter }}
     macos_defaults = {{ $macosDefaults }}
     macos_brew = {{ $macosBrew }}

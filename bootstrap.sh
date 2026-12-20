@@ -16,6 +16,7 @@ Options:
   --profile <workstation|router>             Set machine profile non-interactively
   --ffmpeg <jellyfin|mise-conda|system|none> Set Linux workstation FFmpeg provider
   --mirrors / --no-mirrors                   Enable or disable China mirrors
+  --root-router / --no-root-router           Enable or disable automatic Linux root router setup
   --dry-run                                  Preview changes without applying
   -h, --help                                 Show this help message
 EOF
@@ -39,6 +40,14 @@ while [[ $# -gt 0 ]]; do
       export DOTFILES_USE_MIRRORS="false"
       shift
       ;;
+    --root-router)
+      export DOTFILES_LINUX_ROOT_ROUTER="true"
+      shift
+      ;;
+    --no-root-router)
+      export DOTFILES_LINUX_ROOT_ROUTER="false"
+      shift
+      ;;
     --dry-run)
       DRY_RUN=1
       shift
@@ -57,6 +66,14 @@ done
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
 mkdir -p "$HOME/.local/bin"
 
+if [[ "$(uname -s)" == "Linux" && "$(id -u)" -eq 0 ]]; then
+  if [[ -n "${DOTFILES_PROFILE:-}" && "$DOTFILES_PROFILE" != "router" ]]; then
+    echo "[bootstrap] Running as root on Linux; enforcing 'router' profile."
+  fi
+  export DOTFILES_PROFILE="router"
+  export DOTFILES_LINUX_ROOT_ROUTER="false"
+fi
+
 if ! command -v chezmoi >/dev/null 2>&1; then
   echo "[bootstrap] Installing chezmoi into ~/.local/bin..."
   sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
@@ -70,11 +87,35 @@ fi
 # Use local repository if running from a cloned checkout; otherwise clone via chezmoi.
 CHEZMOI_INIT_ARGS=()
 if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/.chezmoiroot" ]]; then
-  echo "[bootstrap] Initializing chezmoi from local repo: $SCRIPT_DIR"
-  if [[ -f "$SCRIPT_DIR/.gitmodules" ]] && command -v git >/dev/null 2>&1; then
-    git -C "$SCRIPT_DIR" submodule update --init --recursive || true
+  if [[ "$(uname -s)" == "Linux" && "$(id -u)" -eq 0 && ! -O "$SCRIPT_DIR" && "$DRY_RUN" -eq 0 ]]; then
+    ROOT_SRC="$HOME/.local/share/chezmoi"
+    STAGE_SRC="${ROOT_SRC}.staging.$$"
+    echo "[bootstrap] Staging root-owned snapshot from $SCRIPT_DIR into $ROOT_SRC..."
+    mkdir -p "$(dirname "$ROOT_SRC")" "$STAGE_SRC"
+    trap 'rm -rf "$STAGE_SRC"' EXIT
+    cp "$SCRIPT_DIR/.chezmoiroot" "$STAGE_SRC/.chezmoiroot"
+    cp -R "$SCRIPT_DIR/home" "$STAGE_SRC/home"
+    cp -R "$SCRIPT_DIR/config" "$STAGE_SRC/config"
+    find "$STAGE_SRC" -name .git -exec rm -rf {} +
+    chown -hR 0:0 "$STAGE_SRC"
+    find "$STAGE_SRC" ! -type l -exec chmod go-w {} +
+    rm -rf "${ROOT_SRC}.old"
+    if [[ -e "$ROOT_SRC" ]]; then
+      mv "$ROOT_SRC" "${ROOT_SRC}.old"
+    fi
+    mv "$STAGE_SRC" "$ROOT_SRC"
+    rm -rf "${ROOT_SRC}.old"
+    trap - EXIT
+    CHEZMOI_INIT_ARGS+=(--source "$ROOT_SRC")
+  else
+    echo "[bootstrap] Initializing chezmoi from local repo: $SCRIPT_DIR"
+    if [[ -f "$SCRIPT_DIR/.gitmodules" ]] && command -v git >/dev/null 2>&1; then
+      if [[ "$(id -u)" -ne 0 || -O "$SCRIPT_DIR" ]]; then
+        git -C "$SCRIPT_DIR" submodule update --init --recursive || true
+      fi
+    fi
+    CHEZMOI_INIT_ARGS+=(--source "$SCRIPT_DIR")
   fi
-  CHEZMOI_INIT_ARGS+=(--source "$SCRIPT_DIR")
 else
   echo "[bootstrap] Initializing chezmoi from remote repo: $REPO_URL"
   CHEZMOI_INIT_ARGS+=("$REPO_URL")

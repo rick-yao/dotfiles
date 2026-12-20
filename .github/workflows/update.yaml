@@ -42,10 +42,10 @@ jobs:
         run: |
           set -euo pipefail
           test_profile() {
-            local name="$1" os="$2" arch="$3" profile="$4" ffmpeg="$5"
+            local name="$1" os="$2" arch="$3" profile="$4" ffmpeg="$5" uid="${6:-1000}" root_router="${7:-false}"
             local tmpdir
             tmpdir="$(mktemp -d)"
-            echo "=== Validating profile: $name (os=$os arch=$arch profile=$profile ffmpeg=$ffmpeg) ==="
+            echo "=== Validating profile: $name (os=$os arch=$arch profile=$profile ffmpeg=$ffmpeg uid=$uid root_router=$root_router) ==="
             local cfg="$tmpdir/chezmoi.toml"
             cat > "$cfg" <<EOF
           sourceDir = "$PWD"
@@ -55,10 +55,11 @@ jobs:
             git_name = "Rick Yao"
             git_email = "abneryaoo@gmail.com"
             linux_ffmpeg = "$ffmpeg"
+            linux_root_router = $root_router
             macos_defaults = true
             macos_brew = true
           EOF
-            local flags=(--config "$cfg" --source "$PWD" --override-data "{\"chezmoi\":{\"os\":\"$os\",\"arch\":\"$arch\"}}")
+            local flags=(--config "$cfg" --source "$PWD" --override-data "{\"chezmoi\":{\"os\":\"$os\",\"arch\":\"$arch\",\"uid\":\"$uid\"}}")
 
             # Verify mise and cargo configs render to valid TOML
             chezmoi execute-template "${flags[@]}" < home/dot_config/mise/config.toml.tmpl > "$tmpdir/mise.toml"
@@ -89,11 +90,12 @@ jobs:
             rm -rf "$tmpdir"
           }
 
-          test_profile "mac-arm64" "darwin" "arm64" "workstation" "none"
-          test_profile "mac-amd64" "darwin" "amd64" "workstation" "none"
-          test_profile "linux-jellyfin" "linux" "amd64" "workstation" "jellyfin"
-          test_profile "linux-conda" "linux" "arm64" "workstation" "mise-conda"
-          test_profile "router-arm64" "linux" "arm64" "router" "none"
+          test_profile "mac-arm64" "darwin" "arm64" "workstation" "none" "501" "false"
+          test_profile "mac-amd64" "darwin" "amd64" "workstation" "none" "501" "false"
+          test_profile "linux-jellyfin" "linux" "amd64" "workstation" "jellyfin" "1000" "true"
+          test_profile "linux-conda" "linux" "arm64" "workstation" "mise-conda" "1000" "true"
+          test_profile "router-arm64" "linux" "arm64" "router" "none" "1000" "true"
+          test_profile "linux-root-router" "linux" "amd64" "router" "none" "0" "false"
 
   update-nvim-submodule:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'

@@ -4,16 +4,37 @@ PATH := $(HOME)/.local/bin:$(HOME)/.local/share/mise/shims:$(PATH)
 export PATH
 
 .PHONY: help bootstrap try-shell clean-preview deploy deploy-dry deploy-router deploy-router-dry \
-	diff apply reconfigure update upgrade-tools self-upgrade refresh-cache gc doctor
+	deploy-root diff apply reconfigure update upgrade-tools self-upgrade refresh-cache gc doctor
+
+# Helper: run a shell snippet as root on Linux when linux_root_router is enabled and sudo is usable.
+define LINUX_ROOT_RUN
+	@if [ "$$(uname -s)" = "Linux" ] && [ "$$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then \
+		if command -v chezmoi >/dev/null 2>&1 && [ "$$(chezmoi execute-template '{{ dig "linux_root_router" false . }}' 2>/dev/null)" = "true" ]; then \
+			if [ -t 0 ] || sudo -n true 2>/dev/null; then \
+				sudo -H env \
+					$${http_proxy:+http_proxy="$$http_proxy"} \
+					$${https_proxy:+https_proxy="$$https_proxy"} \
+					$${all_proxy:+all_proxy="$$all_proxy"} \
+					$${no_proxy:+no_proxy="$$no_proxy"} \
+					$${HTTP_PROXY:+HTTP_PROXY="$$HTTP_PROXY"} \
+					$${HTTPS_PROXY:+HTTPS_PROXY="$$HTTPS_PROXY"} \
+					$${ALL_PROXY:+ALL_PROXY="$$ALL_PROXY"} \
+					$${NO_PROXY:+NO_PROXY="$$NO_PROXY"} \
+					bash -c 'export PATH="$$HOME/.local/bin:$$HOME/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"; $(1)'; \
+			fi; \
+		fi; \
+	fi
+endef
 
 help:
 	@echo "Available targets:"
 	@echo "  make try-shell          Build & enter isolated Nix-free preview Zsh (zsh-new)"
 	@echo "  make clean-preview      Remove isolated preview environment & zsh-new"
-	@echo "  make deploy             Bootstrap & apply workstation config (macOS / Linux)"
+	@echo "  make deploy             Bootstrap & apply workstation config (macOS / Linux; Linux also provisions root as router)"
 	@echo "  make deploy-dry         Preview workstation changes without applying"
-	@echo "  make deploy-router      Bootstrap & apply lightweight router profile"
+	@echo "  make deploy-router      Bootstrap & apply lightweight router profile (Linux also provisions root as router)"
 	@echo "  make deploy-router-dry  Preview router changes without applying"
+	@echo "  make deploy-root        Linux only: sync & apply lightweight router profile to root"
 	@echo "  make diff               Show pending chezmoi diffs"
 	@echo "  make apply              Apply chezmoi changes"
 	@echo "  make reconfigure        Re-run interactive chezmoi init prompts"
@@ -45,6 +66,37 @@ deploy-router:
 deploy-router-dry:
 	./bootstrap.sh --profile router --dry-run
 
+deploy-root:
+	@if [ "$$(uname -s)" != "Linux" ]; then \
+		echo "[dotfiles] deploy-root is only applicable on Linux."; \
+	elif [ "$$(id -u)" -eq 0 ]; then \
+		./bootstrap.sh --profile router $(ROOT_EXTRA_ARGS); \
+	else \
+		if ! command -v sudo >/dev/null 2>&1; then \
+			echo "[dotfiles] sudo is required to deploy root router profile." >&2; \
+			exit 1; \
+		fi; \
+		mirrors="$${DOTFILES_USE_MIRRORS:-$$(chezmoi execute-template '{{ dig "use_mirrors" true . }}' 2>/dev/null || echo true)}"; \
+		git_name="$${DOTFILES_GIT_NAME:-$$(chezmoi execute-template '{{ dig "git_name" "Rick Yao" . }}' 2>/dev/null || echo "Rick Yao")}"; \
+		git_email="$${DOTFILES_GIT_EMAIL:-$$(chezmoi execute-template '{{ dig "git_email" "abneryaoo@gmail.com" . }}' 2>/dev/null || echo "abneryaoo@gmail.com")}"; \
+		sudo -H env \
+			DOTFILES_PROFILE=router \
+			DOTFILES_USE_MIRRORS="$$mirrors" \
+			DOTFILES_GIT_NAME="$$git_name" \
+			DOTFILES_GIT_EMAIL="$$git_email" \
+			DOTFILES_LINUX_ROOT_ROUTER=false \
+			DOTFILES_SKIP_LINUX_PACKAGES="$${DOTFILES_SKIP_LINUX_PACKAGES:-0}" \
+			$${http_proxy:+http_proxy="$$http_proxy"} \
+			$${https_proxy:+https_proxy="$$https_proxy"} \
+			$${all_proxy:+all_proxy="$$all_proxy"} \
+			$${no_proxy:+no_proxy="$$no_proxy"} \
+			$${HTTP_PROXY:+HTTP_PROXY="$$HTTP_PROXY"} \
+			$${HTTPS_PROXY:+HTTPS_PROXY="$$HTTPS_PROXY"} \
+			$${ALL_PROXY:+ALL_PROXY="$$ALL_PROXY"} \
+			$${NO_PROXY:+NO_PROXY="$$NO_PROXY"} \
+			"$(REPO_DIR)/bootstrap.sh" --profile router $(ROOT_EXTRA_ARGS); \
+	fi
+
 diff:
 	chezmoi diff --exclude=externals
 
@@ -58,6 +110,13 @@ update:
 	git pull --rebase
 	git submodule update --init --recursive
 	chezmoi apply --refresh-externals
+	@if [ "$$(uname -s)" = "Linux" ] && [ "$$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1; then \
+		if command -v chezmoi >/dev/null 2>&1 && [ "$$(chezmoi execute-template '{{ dig "linux_root_router" false . }}' 2>/dev/null)" = "true" ]; then \
+			if [ -t 0 ] || sudo -n true 2>/dev/null; then \
+				DOTFILES_SKIP_LINUX_PACKAGES=1 $(MAKE) deploy-root ROOT_EXTRA_ARGS="--refresh-externals"; \
+			fi; \
+		fi; \
+	fi
 	$(MAKE) upgrade-tools
 	$(MAKE) refresh-cache
 
@@ -68,6 +127,7 @@ upgrade-tools:
 		brew bundle install --file="$$HOME/.config/Brewfile" && \
 		brew bundle cleanup --file="$$HOME/.config/Brewfile" --force --zap --formula --cask --tap; \
 	fi
+	$(call LINUX_ROOT_RUN,if command -v mise >/dev/null 2>&1; then MISE_JOBS=1 mise upgrade --yes; fi)
 
 self-upgrade:
 	@if command -v chezmoi >/dev/null 2>&1; then \
@@ -80,12 +140,14 @@ self-upgrade:
 	else \
 		echo "mise not installed"; \
 	fi
+	$(call LINUX_ROOT_RUN,if command -v chezmoi >/dev/null 2>&1; then chezmoi upgrade; fi; if command -v mise >/dev/null 2>&1; then mise self-update --yes; fi)
 	$(MAKE) refresh-cache
 
 refresh-cache:
 	@if [ -x "$$HOME/.local/bin/refresh-zsh-cache" ]; then \
 		"$$HOME/.local/bin/refresh-zsh-cache" all; \
 	fi
+	$(call LINUX_ROOT_RUN,if [ -x "$$HOME/.local/bin/refresh-zsh-cache" ]; then "$$HOME/.local/bin/refresh-zsh-cache" all; fi)
 
 gc:
 	@if command -v mise >/dev/null 2>&1; then \
@@ -96,6 +158,7 @@ gc:
 		brew cleanup -s --prune=all; \
 		brew autoremove; \
 	fi
+	$(call LINUX_ROOT_RUN,if command -v mise >/dev/null 2>&1; then mise prune --yes; mise cache clear; fi)
 
 doctor:
 	@command -v chezmoi >/dev/null 2>&1 && chezmoi doctor || echo "chezmoi not installed"
