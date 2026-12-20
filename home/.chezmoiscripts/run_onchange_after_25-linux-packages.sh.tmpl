@@ -23,6 +23,7 @@ fi
 if [[ -n "$SUDO" && ! -t 0 ]]; then
   if ! sudo -n true 2>/dev/null; then
     echo "[dotfiles] Skipping native Linux packages (non-interactive shell without passwordless sudo)."
+    echo "[dotfiles] Run 'make rerun-linux-scripts' in an interactive terminal later to install native packages."
     exit 0
   fi
 fi

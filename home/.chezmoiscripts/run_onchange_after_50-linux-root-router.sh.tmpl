@@ -29,6 +29,7 @@ fi
 # In non-interactive mode, avoid hanging on sudo password prompts.
 if [[ ! -t 0 ]] && ! sudo -n true 2>/dev/null; then
   echo "[dotfiles] Skipping root router setup (non-interactive shell without passwordless sudo)."
+  echo "[dotfiles] Run 'make deploy-root' (or 'make rerun-linux-scripts') in an interactive terminal later."
   exit 0
 fi
 

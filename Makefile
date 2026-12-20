@@ -4,7 +4,7 @@ PATH := $(HOME)/.local/bin:$(HOME)/.local/share/mise/shims:$(PATH)
 export PATH
 
 .PHONY: help bootstrap try-shell clean-preview deploy deploy-dry deploy-router deploy-router-dry \
-	deploy-root diff apply reconfigure update upgrade-tools self-upgrade refresh-cache gc doctor
+	deploy-root rerun-linux-scripts diff apply reconfigure update upgrade-tools self-upgrade refresh-cache gc doctor
 
 # Helper: run a shell snippet as root on Linux when linux_root_router is enabled and sudo is usable.
 define LINUX_ROOT_RUN
@@ -35,6 +35,7 @@ help:
 	@echo "  make deploy-router      Bootstrap & apply lightweight router profile (Linux also provisions root as router)"
 	@echo "  make deploy-router-dry  Preview router changes without applying"
 	@echo "  make deploy-root        Linux only: sync & apply lightweight router profile to root"
+	@echo "  make rerun-linux-scripts Linux only: force re-run sudo-gated Linux package & root scripts"
 	@echo "  make diff               Show pending chezmoi diffs"
 	@echo "  make apply              Apply chezmoi changes"
 	@echo "  make reconfigure        Re-run interactive chezmoi init prompts"
@@ -99,6 +100,15 @@ deploy-root:
 
 diff:
 	chezmoi diff --exclude=externals
+
+rerun-linux-scripts:
+	@if [ "$$(uname -s)" != "Linux" ]; then \
+		echo "[dotfiles] rerun-linux-scripts is only applicable on Linux."; \
+	else \
+		chezmoi state delete --bucket=entryState --key="$$HOME/.chezmoiscripts/25-linux-packages.sh" 2>/dev/null || true; \
+		chezmoi state delete --bucket=entryState --key="$$HOME/.chezmoiscripts/50-linux-root-router.sh" 2>/dev/null || true; \
+		chezmoi apply; \
+	fi
 
 apply:
 	chezmoi apply
