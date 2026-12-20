@@ -63,9 +63,9 @@ EOF
 
   $SUDO apt-get update -qq
   if apt-cache show jellyfin-ffmpeg7 >/dev/null 2>&1; then
-    $SUDO apt-get install -y --no-install-recommends jellyfin-ffmpeg7 libva-utils
+    $SUDO apt-get install -y --no-install-recommends jellyfin-ffmpeg7 vainfo
   elif apt-cache show jellyfin-ffmpeg6 >/dev/null 2>&1; then
-    $SUDO apt-get install -y --no-install-recommends jellyfin-ffmpeg6 libva-utils
+    $SUDO apt-get install -y --no-install-recommends jellyfin-ffmpeg6 vainfo
   else
     echo "[dotfiles] Warning: jellyfin-ffmpeg package not found for ${distro_id}/${codename}."
   fi
