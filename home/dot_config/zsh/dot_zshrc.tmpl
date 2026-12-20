@@ -87,7 +87,7 @@ fi
 # Starship (auto-refreshes cache if hot-edited starship.toml is newer than cache)
 if [[ "$TERM" != "dumb" && "$TERM" != "linux" ]]; then
   _starship_cfg="${STARSHIP_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml}"
-  if [[ -r "$_zsh_init_cache/starship.zsh" ]] && [[ -f "$_starship_cfg" ]] && zstat -L -A _sc_mtime +mtime "$_starship_cfg" 2>/dev/null && zstat -A _si_mtime +mtime "$_zsh_init_cache/starship.zsh" 2>/dev/null; then
+  if [[ -r "$_zsh_init_cache/starship.zsh" ]] && [[ -f "$_starship_cfg" ]] && zstat -A _sc_mtime +mtime "$_starship_cfg" 2>/dev/null && zstat -A _si_mtime +mtime "$_zsh_init_cache/starship.zsh" 2>/dev/null; then
     if (( _sc_mtime[1] > _si_mtime[1] )) && (( $+commands[refresh-zsh-cache] )); then
       refresh-zsh-cache starship 2>/dev/null
     fi
