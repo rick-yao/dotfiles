@@ -76,11 +76,29 @@ configure_sudo_local() {
   content+="auth       sufficient     pam_tid.so\n"
   printf '%b' "$content" | sudo tee "$sudo_local" >/dev/null
   sudo chmod 0644 "$sudo_local"
-  sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false
-  sudo defaults write /Library/Preferences/com.apple.loginwindow SHOWFULLNAME -bool true
+}
+
+configure_loginwindow() {
+  local plist="/Library/Preferences/com.apple.loginwindow"
+  local guest full_name
+  guest="$(defaults read "$plist" GuestEnabled 2>/dev/null || echo "")"
+  full_name="$(defaults read "$plist" SHOWFULLNAME 2>/dev/null || echo "")"
+
+  if [[ "$guest" == "0" && "$full_name" == "1" ]]; then
+    return 0
+  fi
+
+  if ! command -v sudo >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "[dotfiles] Configuring macOS loginwindow preferences (requires sudo)..."
+  sudo defaults write "$plist" GuestEnabled -bool false
+  sudo defaults write "$plist" SHOWFULLNAME -bool true
 }
 
 configure_sudo_local
+configure_loginwindow
 
 killall Dock Finder >/dev/null 2>&1 || true
 echo "[dotfiles] macOS preferences applied (some settings take effect after re-login)."
