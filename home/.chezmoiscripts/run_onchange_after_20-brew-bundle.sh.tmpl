@@ -1,0 +1,30 @@
+{{- if and (eq .chezmoi.os "darwin") .macos_brew -}}
+#!/usr/bin/env bash
+# Brewfile hash: {{ includeTemplate "dot_config/Brewfile.tmpl" . | sha256sum }}
+set -euo pipefail
+
+{{- if eq .chezmoi.arch "amd64" }}
+BREW_BIN="/usr/local/bin/brew"
+{{- else }}
+BREW_BIN="/opt/homebrew/bin/brew"
+{{- end }}
+
+{{- if .use_mirrors }}
+export HOMEBREW_API_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api"
+export HOMEBREW_BOTTLE_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles"
+export HOMEBREW_BREW_GIT_REMOTE="https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git"
+export HOMEBREW_CORE_GIT_REMOTE="https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/homebrew-core.git"
+{{- end }}
+
+if [[ ! -x "$BREW_BIN" ]] && ! command -v brew >/dev/null 2>&1; then
+  echo "[dotfiles] Homebrew not found. Installing Homebrew..."
+  NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+fi
+
+if [[ -x "$BREW_BIN" ]]; then
+  eval "$("$BREW_BIN" shellenv)"
+fi
+
+echo "[dotfiles] Syncing Homebrew packages from ~/.config/Brewfile..."
+brew bundle --file="$HOME/.config/Brewfile" --cleanup --zap
+{{- end -}}

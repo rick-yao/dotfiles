@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Remove legacy ~/.gitconfig so it does not shadow ~/.config/git/config.
+if [[ -f "$HOME/.gitconfig" && ! -L "$HOME/.gitconfig" ]]; then
+  rm -f "$HOME/.gitconfig"
+fi
+
+# One-time migration of Zsh history from legacy Nix dotDir (~/.config/zsh-nix).
+if [[ -f "$HOME/.config/zsh-nix/.zsh_history" && ! -f "$HOME/.config/zsh/.zsh_history" ]]; then
+  mkdir -p "$HOME/.config/zsh"
+  cp "$HOME/.config/zsh-nix/.zsh_history" "$HOME/.config/zsh/.zsh_history"
+  echo "[dotfiles] Migrated zsh history from ~/.config/zsh-nix/.zsh_history"
+fi

@@ -1,139 +1,107 @@
 # Rick's Dotfiles
 
-基于 **Nix Flakes** 管理的跨平台开发环境配置，采用**显式模块组合 + 全动态运行时身份**架构，不写死用户名、主机名或 CPU 架构，开箱适配 macOS、Linux 服务器/桌面与低配路由器。
+基于 **chezmoi + mise + Homebrew (Brewfile)** 的轻量级跨平台开发环境配置。零守护进程、无需 Nix/root 前置依赖，一套仓库覆盖 **macOS（Apple Silicon / Intel）**、**Linux 桌面/服务器（含无 root 环境）** 与 **低配 Linux 路由器 / OpenWrt**。
 
-## 支持目标
+## 架构设计
 
-| Flake 目标 | 适用场景 | 构成方式 |
+将关注点彻底正交拆解，每个层面只用最专一、零重型依赖的工具：
+
+| 层次 | 承载工具 | 职责 |
 | --- | --- | --- |
-| `darwinConfigurations.mac` | macOS（Apple Silicon / Intel） | `nix-darwin`（系统偏好 + `nix-homebrew`）+ 内嵌 Home Manager（`common` + `workstation`） |
-| `homeConfigurations.linux` | Linux 桌面 / 服务器（x86_64 / ARM64） | 独立 Home Manager（`common` + `workstation` + Linux 专属工具 / x86_64 VA-API） |
-| `homeConfigurations.router` | Linux 轻量路由 / 低配设备 | 独立 Home Manager（仅 `common` 基础层 + `yazi-unwrapped` + `ncdu`，不含重型开发包与 git SSH 签名） |
+| **配置模板、软链、插件与生命周期** | **chezmoi** | 多端条件模板、热编辑软链（`workingTree`）、Zsh 插件与 `tpm` 外部资源管理、变更钩子脚本 |
+| **跨平台 CLI 与语言运行时** | **mise** | 统一管理三端核心 CLI（Aqua / GitHub Releases 预编译二进制）、长尾工具（`shuck`、`ouch`、`tailspin`）及语言运行时（Node/Python/uv/Go/Rust/Deno/Bun） |
+| **macOS GUI 与系统偏好** | **原生 Brewfile + defaults 脚本** | `brew bundle --cleanup --zap` 声明式管理 taps/brews/casks；幂等脚本管理 Dock/Finder/NSGlobalDomain 与 TouchID/WatchID sudo |
+| **Linux 原生工具与硬件加速** | **distro 包管理器 / jellyfin-ffmpeg / mise conda** | 按发行版与机器选择 `jellyfin`（Ubuntu/Debian Intel VA-API）、`mise-conda`（跨发行版无 root）或 `system` |
 
-## 项目架构
+## 支持档位
+
+| Profile | 适用场景 | 构成方式 |
+| --- | --- | --- |
+| `workstation` (macOS) | macOS 工作站（Apple Silicon / Intel） | `mise`（核心 CLI + 全部语言运行时与开发工具）+ `Brewfile`（GUI Casks + macOS/C 库公式）+ macOS 系统偏好脚本 |
+| `workstation` (Linux) | Linux 桌面 / 服务器（x86_64 / ARM64，兼容无 root） | `mise`（核心 CLI + 语言运行时 + 可选 `conda:ffmpeg`）+ 发行版原生包（可选 `jellyfin-ffmpeg` Intel VA-API） |
+| `router` (Linux) | 低配路由器 / 轻量 VPS / OpenWrt | 仅安装 `mise` 20+ 核心静态/预编译 CLI（单并发、低 I/O 优先级）+ 极简基础工具，无重型运行时与 Git SSH 签名 |
+
+## 目录结构
 
 ```text
 .
-├── flake.nix                        # Flake 输入、动态身份/架构解析、mkDarwin & mkHome 构建器
-├── Makefile                         # 统一部署、镜像源初始化、更新、格式化与垃圾回收入口
-├── machines/
-│   ├── darwin/                      # macOS 系统级配置（所有 Mac 通用）
-│   │   ├── default.nix              # 显式组合 + 可选加载 machines/hosts/<HostName>.nix
-│   │   ├── system.nix               # 主机名、用户、TouchID/WatchID、系统 zsh、nix.enable = false
-│   │   ├── defaults.nix             # Dock / Finder / 键鼠 / NSGlobalDomain 等系统偏好
-│   │   └── homebrew.nix             # nix-homebrew 与 taps / brews / casks 清单
-│   └── scripts/
-│       ├── setup_nix_mirror.py      # 幂等配置系统 /etc/nix 清华镜像源与 trusted-users 并重启 daemon
-│       ├── set_up_config.py         # 将 config/ 软链到 ~/.config（按平台区分 GUI 配置）
-│       ├── darwin_set_proxy.py      # （备用）为 macOS nix-daemon 写入本地代理
-│       └── logger.py                # 脚本彩色日志工具
-├── home-manager/
-│   ├── common/                      # 三端共享基础层（无平台/档位条件判断）
-│   │   ├── default.nix              # 显式导入下列基础模块与用户身份
-│   │   ├── packages.nix             # 23 个核心 CLI 工具（三端共享）
-│   │   ├── core.nix                 # eza / yazi / fzf
-│   │   ├── git.nix                  # 基础 git 配置
-│   │   ├── ssh.nix                  # SSH 基础配置与 ~/.config/ssh/sshconfig 引入
-│   │   ├── zsh.nix                  # Zsh、compinit 缓存、zoxide 预编译、fnm 懒加载、fzf-tab
-│   │   ├── atuin.nix                # Atuin 历史记录与纯 Zsh UUIDv7 预编译启动加速
-│   │   └── starship.nix             # Starship 提示符编译期预生成 init 脚本
-│   └── profiles/                    # 显式环境组合层（打开即见各平台全部差异）
-│       ├── workstation.nix          # macOS 与完整 Linux 共享：重型开发包 + git SSH 签名/URL 改写
-│       ├── darwin.nix               # common + workstation
-│       ├── linux.nix                # common + workstation + Linux 专属包 + x86_64 Intel VA-API
-│       └── router.nix               # common + yazi-unwrapped + ncdu
-├── config/                          # 各应用的原生配置文件（含 nvim / tpm git submodules）
-└── .github/workflows/update.yaml    # 自动更新 config/nvim submodule 与 flake.lock 并提 PR
+├── .chezmoiroot                          # 指定 chezmoi 源目录为 home/
+├── bootstrap.sh                          # 零依赖一键冷启动脚本（自动安装 chezmoi + mise 并应用）
+├── Makefile                              # 常用部署、更新、清理与体检命令封装
+├── config/                               # 原生应用配置（由 chezmoi 动态软链到 ~/.config，支持直接热编辑）
+│   ├── nvim/                             # git submodule (rick-yao/rick.nvim)
+│   ├── zsh/custom.zsh                    # 热编辑 Zsh 别名与函数
+│   ├── tmux/tmux.conf                    # Tmux 配置（tpm 由 chezmoi externals 管理）
+│   ├── yazi/ atuin/ bat/ dust/ starship/ # 跨平台 CLI 配置
+│   └── alacritty/ ghostty/ kitty/ skhd/ yabai/ # macOS 专属 GUI 配置（Linux 自动忽略）
+├── home/                                 # chezmoi 源状态目录
+│   ├── .chezmoi.toml.tmpl                # 首次 init 交互式配置（支持环境变量无交互覆盖）
+│   ├── .chezmoiexternal.toml.tmpl        # 自动拉取 Zsh 插件（fzf-tab 等）与 tmux tpm
+│   ├── .chezmoiignore                    # 按平台 / profile 过滤不需要的目标文件
+│   ├── dot_zshenv.tmpl                   # XDG / ZDOTDIR / 静态 Homebrew / mise shims / 镜像变量
+│   ├── dot_config/
+│   │   ├── Brewfile.tmpl                 # macOS Homebrew 声明清单
+│   │   ├── git/                          # Git 配置（workstation 自动开启 SSH 签名与 GitHub SSH 改写）
+│   │   ├── mise/config.toml.tmpl         # 跨平台工具与运行时声明（支持清华 conda / rsproxy 镜像）
+│   │   └── zsh/dot_zshrc.tmpl            # 24h compinit 缓存 + 零 fork 预编译 init 缓存
+│   ├── dot_local/bin/executable_refresh-zsh-cache.tmpl # 生成 mise/zoxide/fzf/atuin(UUIDv7)/starship 缓存
+│   └── .chezmoiscripts/                  # 幂等变更脚本（macOS defaults / brew bundle / Linux 包 / mise / zsh 缓存）
+└── .github/workflows/update.yaml         # 校验全平台模板/TOML/脚本 + 每日更新 nvim 子模块
 ```
-
-### 设计要点
-
-- **显式组合，零黑盒扫描**：所有模块都通过清晰的 `imports = [ ... ]` 拼装，去掉了动态扫目录与散落在公共模块里的平台/档位分支。
-- **全动态身份与架构（`--impure`）**：
-  - **用户名**：自动按 `NIX_USERNAME` → `SUDO_USER` → `USER` 解析（支持 `make ... USER=xxx` 手动覆盖；纯求值时兜底为 `rick`）。
-  - **家目录**：优先 `NIX_HOME`，同平台非 `sudo` 下复用 `$HOME`，否则按系统规则推导（macOS `/Users/<user>`、Linux `root` 为 `/root`、其他 Linux `/home/<user>`）。
-  - **macOS 主机名**：`Makefile` 自动获取 `hostname -s` 并显式透传给 `sudo`；未传入 `NIX_HOSTNAME` 时不修改主机名。任意主机名的 Mac 均可直接部署，仅在需要针对单台 Mac 做差异配置时才新建 `machines/hosts/<HostName>.nix`。
-  - **CPU 架构**：根据 `builtins.currentSystem` 自动适配 `aarch64/x86_64`。
-- **新机器首次即走国内镜像源**：
-  - Nix 本体由系统安装器（Determinate Nix / Lix）托管，Home Manager 不再覆盖 `nix.package`。
-  - 部署前自动执行 `setup_nix_mirror.py`：若系统 `/etc/nix/` 已配置清华源及 `trusted-users`（含 `root` 与当前用户）则直接秒过不触发 `sudo`；否则自动申请一次 `sudo` 写入 `/etc/nix/nix.custom.conf`（Determinate Nix）或 `/etc/nix/nix.conf`（Lix / 官方 Nix）并重启对应 daemon（兼容 macOS `systems.determinate.nix-daemon` / `org.nixos.nix-daemon` 与 Linux `determinate-nixd.service` / `nix-daemon.service`）。
-  - 所有部署命令均附带 `--option accept-flake-config true`，免去首次交互确认。
 
 ## 快速开始
 
-### 1. 前置条件
-
-1. 克隆仓库（包含 `nvim` 与 `tpm` 子模块）：
-   ```bash
-   git clone --recurse-submodules https://github.com/rick-yao/dotfiles.git ~/dotfiles
-   cd ~/dotfiles
-   ```
-2. 安装 Nix（推荐 Determinate Nix 或 Lix 安装器）：
-   ```bash
-   curl -sSf -L https://install.lix.systems/lix | sh -s -- install
-   ```
-3. 平台补充依赖：
-   - **macOS（可选）**：1Password（用于同步 SSH 密钥）
-   - **Linux**：安装 `make`（如 `sudo apt-get install make`）及 [Standalone Home Manager](https://nix-community.github.io/home-manager/index.xhtml#sec-flakes-standalone)（`deploy-router` 支持在未安装 `home-manager` CLI 时自动回退为 `nix build` + `./result/activate`）
-
-### 2. 部署
-
-#### macOS
+### 1. 克隆并一键部署
 
 ```bash
-make deploy-mac
+git clone --recurse-submodules https://github.com/rick-yao/dotfiles.git ~/dotfiles
+cd ~/dotfiles
+./bootstrap.sh
 ```
 
-支持按需覆盖目标用户、主机名或家目录：
+首次运行会自动安装 `chezmoi` 与 `mise` 到 `~/.local/bin`（无需 root），并引导选择：
+- **Machine profile**：`workstation` 或 `router`
+- **China mirrors**：是否开启国内镜像（rsproxy / 清华 Homebrew & conda-forge）
+- **Linux FFmpeg provider**（仅 Linux workstation）：
+  - `jellyfin`：Debian/Ubuntu 官方 `jellyfin-ffmpeg`（含最新 Intel VA-API / QSV 驱动）
+  - `mise-conda`：通过 `mise` 的 `conda-forge` 后端安装最新 FFmpeg（跨发行版、无需 root）
+  - `system`：发行版原生 `ffmpeg`（推荐 Arch / Fedora / Tumbleweed）
+  - `none`：不管理 FFmpeg
+
+### 2. 无交互 / 指定档位部署
 
 ```bash
-make deploy-mac USER=alice
-make deploy-mac HOST=OfficeMac
-make deploy-mac NIX_HOME=/custom/home
-```
+# macOS / Linux 工作站
+make deploy
+# 干跑预览变更
+make deploy-dry
 
-> **提示**：部分 macOS 系统偏好设置需要注销并重新登录后才会完全生效。
-
-#### Linux（桌面 / 服务器）
-
-```bash
-make deploy-linux
-```
-
-#### Linux 路由（轻量版）
-
-```bash
+# 低配路由器 / 轻量 VPS
 make deploy-router
+
+# 指定 Linux FFmpeg 方案与关闭镜像
+./bootstrap.sh --profile workstation --ffmpeg mise-conda --no-mirrors
 ```
 
 ## 常用命令速查
 
 | 命令 | 说明 |
 | --- | --- |
-| `make deploy-mac` / `make deploy-mac-dry` | 部署 / 干跑 macOS 配置 |
-| `make darwin-debug` | 带 `--show-trace --verbose` 调试构建与切换 macOS |
-| `make deploy-linux` / `make deploy-linux-dry` | 部署 / 干跑 Linux 完整版 Home Manager |
-| `make deploy-router` / `make deploy-router-dry` | 低优先级（`nice` + `ionice`、单核）部署 / 干跑轻量路由版 |
-| `make setup-nix-mirror` | 手动检查并配置系统级清华镜像源与 `trusted-users` |
-| `make set-up-config` | 手动将 `config/` 软链到 `~/.config` |
-| `make update` | 更新 `flake.lock` |
-| `make update-mac` / `make update-linux` | 更新 `flake.lock` 并立即部署 |
-| `make gc-mac` | 清理 macOS 旧 generation、Nix 缓存、无用 store 及 Homebrew 缓存/孤儿依赖 |
-| `make gc-linux` | 清理 Linux 旧 generation、Nix 缓存、无用 store 并执行 `nix-store --optimise` |
-| `make gc-router` | 低优先级清理路由端旧 generation、Nix 缓存与无用 store（跳过 `--optimise`） |
-| `make history` | 查看 macOS 系统 profile 历史版本 |
-| `make fmt` | 使用 `alejandra` 格式化所有 Nix 文件 |
-| `make clean` | 删除残余的 `./result` 软链接 |
-| `make darwin-set-proxy` | （备用）为 macOS `nix-daemon` plist 写入本地代理环境变量 |
+| `make deploy` / `make deploy-dry` | 部署 / 干跑工作站配置 |
+| `make deploy-router` / `make deploy-router-dry` | 部署 / 干跑轻量路由配置 |
+| `make diff` / `make apply` | 预览 / 应用 `chezmoi` 变更 |
+| `make reconfigure` | 重新执行交互式机器配置（切换 profile / 镜像 / FFmpeg 方案） |
+| `make update` | 拉取仓库与子模块、更新插件、升级工具并刷新 Zsh 缓存 |
+| `make upgrade-tools` | 升级 `mise` 工具与（macOS）Homebrew 包 |
+| `make self-upgrade` | 升级 `chezmoi` 与 `mise` 自身，并刷新 Zsh 启动缓存 |
+| `make refresh-cache` | 手动重建 Zsh 预编译启动缓存（`starship.toml` 修改后会自动触发） |
+| `make gc` | 清理未使用的 `mise` 版本/缓存与 Homebrew 缓存 |
+| `make doctor` | 运行 `chezmoi doctor` 与 `mise doctor` 体检 |
 
-## 自动更新 CI
+## Zsh 启动性能优化
 
-仓库配置了 [.github/workflows/update.yaml](.github/workflows/update.yaml)，支持每日定时任务（UTC 17:00）、手动触发（`workflow_dispatch`）或由外部 `neovim-deps-updated` 事件触发：自动更新 `config/nvim` 子模块与 `flake.lock`，并通过三端 `nix eval` 校验后直接推送到 `main`。
-
-## 灵感来源
-
-本项目深受以下仓库启发：
-
-1. [mitchellh/nixos-config](https://github.com/mitchellh/nixos-config)
-2. [ryan4yin/nix-darwin-kickstarter](https://github.com/ryan4yin/nix-darwin-kickstarter)
-3. [ryan4yin/nixos-and-flakes-book](https://github.com/ryan4yin/nixos-and-flakes-book)
+脱离 Nix 后依然保留全部零 fork 启动优化：
+- **24 小时 `compinit` 缓存**：通过纯 Zsh `zsh/stat` 校验 `.zshrc` 修改时间，无子进程开销；
+- **工具初始化脚本预编译**：`refresh-zsh-cache` 将 `mise`、`zoxide`、`fzf`、`atuin`（替换为纯 Zsh UUIDv7，免去 `$(atuin uuid)` fork）、`starship`（静态化 `PROMPT2`）预生成至 `~/.cache/zsh/init/`；
+- **热编辑自动失效**：在 `~/.config/starship.toml` 被修改后，下一次打开 Zsh 时通过纯 Zsh `zstat` 自动刷新 `starship.zsh` 缓存；
+- **静态 Homebrew 环境**：按 Apple Silicon (`/opt/homebrew`) / Intel (`/usr/local`) 动态生成，免去每次启动执行 `brew shellenv`。

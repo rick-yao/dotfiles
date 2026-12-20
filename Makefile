@@ -1,144 +1,100 @@
-# I don't need this, but I keep it just in case network connection is not stable
-darwin-set-proxy:
-	sudo python3 machines/scripts/darwin_set_proxy.py
+# Rick's Dotfiles — chezmoi + mise + Homebrew (Brewfile)
+REPO_DIR := $(CURDIR)
+PATH := $(HOME)/.local/bin:$(HOME)/.local/share/mise/shims:$(PATH)
+export PATH
 
-# Link all necessary app config files
-set-up-config:
-	python3 machines/scripts/set_up_config.py
+.PHONY: help bootstrap try-shell clean-preview deploy deploy-dry deploy-router deploy-router-dry \
+	diff apply reconfigure update upgrade-tools self-upgrade refresh-cache gc doctor
 
-# Ensure system /etc/nix config trusts the current user and uses Tsinghua mirror before first build
-setup-nix-mirror:
-	python3 machines/scripts/setup_nix_mirror.py
+help:
+	@echo "Available targets:"
+	@echo "  make try-shell          Build & enter isolated Nix-free preview Zsh (zsh-new)"
+	@echo "  make clean-preview      Remove isolated preview environment & zsh-new"
+	@echo "  make deploy             Bootstrap & apply workstation config (macOS / Linux)"
+	@echo "  make deploy-dry         Preview workstation changes without applying"
+	@echo "  make deploy-router      Bootstrap & apply lightweight router profile"
+	@echo "  make deploy-router-dry  Preview router changes without applying"
+	@echo "  make diff               Show pending chezmoi diffs"
+	@echo "  make apply              Apply chezmoi changes"
+	@echo "  make reconfigure        Re-run interactive chezmoi init prompts"
+	@echo "  make update             Pull latest repo + submodules, apply, and upgrade tools"
+	@echo "  make upgrade-tools      Upgrade mise tools (and Homebrew on macOS)"
+	@echo "  make self-upgrade       Upgrade chezmoi and mise themselves"
+	@echo "  make refresh-cache      Rebuild pre-compiled Zsh init caches"
+	@echo "  make gc                 Prune unused mise / Homebrew caches"
+	@echo "  make doctor             Check chezmoi and mise health"
 
-# Dynamic hostname and user detection
-# - Defaults to the current host and current user (`id -un`).
-# - Override anytime via `make deploy-mac USER=alice HOST=OfficeMac`.
-HOST ?= $(shell hostname -s)
-TARGET_USER := $(if $(filter command line,$(origin USER)),$(USER),$(shell id -un))
+bootstrap:
+	./bootstrap.sh
 
-# Export as env vars for Nix (--impure)
-export NIX_HOSTNAME = $(HOST)
-export NIX_USERNAME = $(TARGET_USER)
+try-shell:
+	./try-shell.sh
 
-# Common flags passed to Nix / darwin-rebuild / home-manager
-NIX_FLAGS = --impure --option accept-flake-config true
+clean-preview:
+	./try-shell.sh --clean
 
-# Explicitly preserve dynamic env vars across sudo on macOS
-DARWIN_SUDO_ENV = NIX_HOSTNAME="$(HOST)" NIX_USERNAME="$(TARGET_USER)" $(if $(NIX_HOME),NIX_HOME="$(NIX_HOME)",)
+deploy:
+	./bootstrap.sh --profile workstation
 
-deploy-mac: setup-nix-mirror set-up-config
-	@echo "Deploying macOS for $(TARGET_USER) @ $(HOST)"
-	nix build .#darwinConfigurations.mac.system \
-		--extra-experimental-features 'nix-command flakes' \
-		$(NIX_FLAGS)
-	sudo $(DARWIN_SUDO_ENV) ./result/sw/bin/darwin-rebuild switch --flake .#mac $(NIX_FLAGS)
-	rm -f ./result
+deploy-dry:
+	./bootstrap.sh --profile workstation --dry-run
 
-deploy-mac-dry: setup-nix-mirror set-up-config
-	@echo "Dry-run macOS for $(TARGET_USER) @ $(HOST)"
-	nix build .#darwinConfigurations.mac.system \
-		--extra-experimental-features 'nix-command flakes' \
-		$(NIX_FLAGS) \
-		--dry-run
+deploy-router:
+	./bootstrap.sh --profile router
 
-darwin-debug: setup-nix-mirror set-up-config
-	@echo "Debugging macOS for $(TARGET_USER) @ $(HOST)"
-	nix build .#darwinConfigurations.mac.system --show-trace --verbose \
-		--extra-experimental-features 'nix-command flakes' \
-		$(NIX_FLAGS)
-	sudo $(DARWIN_SUDO_ENV) ./result/sw/bin/darwin-rebuild switch --flake .#mac --show-trace --verbose $(NIX_FLAGS)
+deploy-router-dry:
+	./bootstrap.sh --profile router --dry-run
+
+diff:
+	chezmoi diff --exclude=externals
+
+apply:
+	chezmoi apply
+
+reconfigure:
+	chezmoi init --source "$(REPO_DIR)" --prompt
 
 update:
-	nix flake update --option accept-flake-config true
+	git pull --rebase
+	git submodule update --init --recursive
+	chezmoi apply --refresh-externals
+	$(MAKE) upgrade-tools
+	$(MAKE) refresh-cache
 
-update-mac: update
-	make deploy-mac
+upgrade-tools:
+	mise upgrade --yes
+	@if command -v brew >/dev/null 2>&1; then \
+		brew update && brew upgrade && brew bundle --file="$$HOME/.config/Brewfile" --cleanup --zap; \
+	fi
 
-update-linux: update
-	make deploy-linux
-
-deploy-linux-dry: set-up-config
-	python3 machines/scripts/setup_nix_mirror.py --best-effort
-	@echo "Dry-run Linux for $(TARGET_USER)"
-	nix build .#homeConfigurations.linux.activationPackage \
-		--extra-experimental-features 'nix-command flakes' \
-		$(NIX_FLAGS) \
-		--dry-run
-
-deploy-linux: set-up-config
-	python3 machines/scripts/setup_nix_mirror.py --best-effort
-	@echo "Deploying Linux for $(TARGET_USER)"
-	home-manager switch --flake .#linux $(NIX_FLAGS)
-
-deploy-router-dry: set-up-config
-	python3 machines/scripts/setup_nix_mirror.py --best-effort
-	@echo "Dry-run Router for $(TARGET_USER)"
-	nix build .#homeConfigurations.router.activationPackage \
-		--extra-experimental-features 'nix-command flakes' \
-		$(NIX_FLAGS) \
-		--dry-run
-
-deploy-router: set-up-config
-	python3 machines/scripts/setup_nix_mirror.py --best-effort
-	@echo "Deploying Router for $(TARGET_USER)"
-	nice -n 19 ionice -c 3 sh -c 'if command -v home-manager >/dev/null 2>&1; then \
-		home-manager switch --flake .#router $(NIX_FLAGS) --max-jobs 1 --cores 1; \
+self-upgrade:
+	@if command -v chezmoi >/dev/null 2>&1; then \
+		chezmoi upgrade; \
 	else \
-		nix build .#homeConfigurations.router.activationPackage \
-			--extra-experimental-features "nix-command flakes" \
-			$(NIX_FLAGS) --max-jobs 1 --cores 1 && \
-		./result/activate && rm -f ./result; \
-	fi'
+		echo "chezmoi not installed"; \
+	fi
+	@if command -v mise >/dev/null 2>&1; then \
+		mise self-update --yes; \
+	else \
+		echo "mise not installed"; \
+	fi
+	$(MAKE) refresh-cache
 
-history:
-	nix profile history --profile /nix/var/nix/profiles/system
+refresh-cache:
+	@if [ -x "$$HOME/.local/bin/refresh-zsh-cache" ]; then \
+		"$$HOME/.local/bin/refresh-zsh-cache" all; \
+	fi
 
-gc-mac:
-	rm -f ./result
-	@for p in /nix/var/nix/profiles/system /nix/var/nix/profiles/per-user/root/profile; do \
-		if [ -e "$$p" ]; then sudo -H nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
-	done
-	@for p in "$$HOME/.local/state/nix/profiles/profile" "$$HOME/.local/state/nix/profiles/home-manager" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/profile"; do \
-		if [ -e "$$p" ]; then nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
-	done
-	rm -rf "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/tarball-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/eval-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/gitv*
-	sudo sh -c 'rm -rf /var/root/.cache/nix/tarball-cache* /var/root/.cache/nix/eval-cache* /var/root/.cache/nix/gitv*'
-	sudo -H nix-store --gc --option keep-outputs false --option keep-derivations false
+gc:
+	@if command -v mise >/dev/null 2>&1; then \
+		mise prune --yes; \
+		mise cache clear; \
+	fi
 	@if command -v brew >/dev/null 2>&1; then \
 		brew cleanup -s --prune=all; \
 		brew autoremove; \
 	fi
 
-gc-linux:
-	rm -f ./result
-	@if command -v home-manager >/dev/null 2>&1; then \
-		home-manager expire-generations "-0 seconds"; \
-	fi
-	@for p in "$$HOME/.local/state/nix/profiles/home-manager" "$$HOME/.local/state/nix/profiles/profile" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/home-manager" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/profile"; do \
-		if [ -e "$$p" ]; then nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
-	done
-	rm -rf "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/tarball-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/eval-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/gitv*
-	nix-store --gc --option keep-outputs false --option keep-derivations false
-	nix-store --optimise
-
-gc-router:
-	rm -f ./result
-	nice -n 19 ionice -c 3 sh -c ' \
-		if command -v home-manager >/dev/null 2>&1; then \
-			home-manager expire-generations "-0 seconds"; \
-		fi; \
-		for p in "$$HOME/.local/state/nix/profiles/home-manager" "$$HOME/.local/state/nix/profiles/profile" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/home-manager" "/nix/var/nix/profiles/per-user/$(TARGET_USER)/profile"; do \
-			if [ -e "$$p" ]; then nix --extra-experimental-features nix-command profile wipe-history --profile "$$p"; fi; \
-		done; \
-		rm -rf "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/tarball-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/eval-cache* "$${XDG_CACHE_HOME:-$$HOME/.cache}/nix"/gitv*; \
-		nix-store --gc --option keep-outputs false --option keep-derivations false \
-	'
-
-fmt:
-	nix fmt .
-
-.PHONY: clean darwin-set-proxy set-up-config setup-nix-mirror deploy-mac deploy-mac-dry \
-	darwin-debug update update-mac update-linux deploy-linux deploy-linux-dry \
-	deploy-router deploy-router-dry history gc-mac gc-linux gc-router fmt
-clean:
-	rm -rf result
+doctor:
+	@command -v chezmoi >/dev/null 2>&1 && chezmoi doctor || echo "chezmoi not installed"
+	@command -v mise >/dev/null 2>&1 && mise doctor || echo "mise not installed"

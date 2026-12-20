@@ -1,0 +1,87 @@
+# Managed by chezmoi — edit home/dot_config/mise/config.toml.tmpl instead.
+# Profile: {{ .profile }} | OS: {{ .chezmoi.os }} | Arch: {{ .chezmoi.arch }}
+
+[settings]
+experimental = true
+idiomatic_version_file_enable_tools = ["node", "python", "go", "rust"]
+{{- if eq .profile "router" }}
+jobs = 1
+{{- end }}
+
+{{- if .use_mirrors }}
+
+[settings.url_replacements]
+"https://conda.anaconda.org/conda-forge/" = "https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/"
+{{- end }}
+
+{{- if and (eq .profile "workstation") .use_mirrors }}
+
+[env]
+RUSTUP_DIST_SERVER = "https://rsproxy.cn"
+RUSTUP_UPDATE_ROOT = "https://rsproxy.cn/rustup"
+{{- end }}
+
+[tools]
+# --- Core CLI tools (shared across macOS, Linux workstation, and router) ---
+atuin = "latest"
+bat = "latest"
+{{- if eq .chezmoi.os "linux" }}
+btop = "latest"
+{{- end }}
+curlie = "latest"
+duf = "latest"
+dust = "latest"
+eza = "latest"
+fd = "latest"
+fzf = "latest"
+gping = "latest"
+jq = "latest"
+lazydocker = "latest"
+lazygit = "latest"
+neovim = "latest"
+ripgrep = "latest"
+starship = "latest"
+"github:bensadeh/tailspin" = "latest"
+tmux = "latest"
+xh = "latest"
+yazi = "latest"
+zoxide = "latest"
+
+{{- if eq .profile "workstation" }}
+
+# --- Workstation runtimes & package managers (replaces fnm & rust-overlay) ---
+node = "lts"
+pnpm = "latest"
+yarn = "latest"
+bun = "latest"
+deno = "latest"
+python = "3.14"
+uv = "latest"
+go = "latest"
+rust = { version = "stable", components = ["rust-src", "rust-analyzer"] }
+
+# --- Workstation CLI tools ---
+7zip = "latest"
+"github:asciinema/asciinema" = "latest"
+cmake = "latest"
+fastfetch = "latest"
+github-cli = "latest"
+glow = "latest"
+hyperfine = "latest"
+onefetch = "latest"
+"github:ouch-org/ouch" = "latest"
+pandoc = "latest"
+protoc = "latest"
+"github:ewhauser/shuck" = "latest"
+zellij = "latest"
+{{- end }}
+
+{{- if and (eq .chezmoi.os "linux") (eq .profile "workstation") }}
+
+# --- Linux workstation tools ---
+1password = "latest"
+{{- if eq .linux_ffmpeg "mise-conda" }}
+ffmpeg = "latest"
+exiftool = "latest"
+{{- end }}
+{{- end }}

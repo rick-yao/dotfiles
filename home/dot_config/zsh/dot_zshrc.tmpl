@@ -1,0 +1,112 @@
+# Managed by chezmoi — edit home/dot_config/zsh/dot_zshrc.tmpl for core shell plumbing,
+# or edit ~/.config/zsh/custom.zsh directly for hot-reloaded aliases and functions.
+
+# --- History ---
+HISTFILE="${ZDOTDIR:-$HOME/.config/zsh}/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt APPEND_HISTORY
+setopt SHARE_HISTORY
+setopt HIST_EXPIRE_DUPS_FIRST
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_SPACE
+setopt HIST_FIND_NO_DUPS
+
+# --- Cached compinit (24h TTL, auto-invalidated when .zshrc changes) ---
+autoload -Uz compinit
+zmodload zsh/datetime 2>/dev/null
+zmodload -F zsh/stat b:zstat 2>/dev/null
+_zcompdump="${ZDOTDIR:-$HOME}/.zcompdump-$ZSH_VERSION"
+_zcompdump_fresh=0
+if [[ -f "$_zcompdump" ]] && zstat -A _zcd_mtime +mtime "$_zcompdump" 2>/dev/null; then
+  zstat -L -A _zrc_mtime +mtime "${ZDOTDIR:-$HOME}/.zshrc" 2>/dev/null
+  if (( EPOCHSECONDS - _zcd_mtime[1] < 86400 && _zcd_mtime[1] >= ${_zrc_mtime[1]:-0} )); then
+    _zcompdump_fresh=1
+  fi
+fi
+if (( _zcompdump_fresh )); then
+  compinit -C -d "$_zcompdump"
+else
+  compinit -d "$_zcompdump"
+fi
+unset _zcompdump _zcompdump_fresh _zcd_mtime _zrc_mtime
+
+# --- Pre-compiled tool init scripts (zero-fork startup) ---
+_zsh_init_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init"
+if [[ ! -d "$_zsh_init_cache" ]] && (( $+commands[refresh-zsh-cache] )); then
+  refresh-zsh-cache all 2>/dev/null
+fi
+
+# Activate mise (manages node/python/go/rust/CLI versions on cd without extra forks)
+if [[ -r "$_zsh_init_cache/mise.zsh" ]]; then
+  source "$_zsh_init_cache/mise.zsh"
+elif (( $+commands[mise] )); then
+  eval "$(mise activate zsh)"
+fi
+
+# Zoxide
+if [[ -r "$_zsh_init_cache/zoxide.zsh" ]]; then
+  source "$_zsh_init_cache/zoxide.zsh"
+elif (( $+commands[zoxide] )); then
+  eval "$(zoxide init zsh)"
+fi
+
+# FZF (Ctrl-T / Alt-C; Ctrl-R is handled by Atuin)
+if [[ -r "$_zsh_init_cache/fzf.zsh" ]]; then
+  source "$_zsh_init_cache/fzf.zsh"
+elif (( $+commands[fzf] )); then
+  FZF_CTRL_R_COMMAND="" eval "$(fzf --zsh)"
+fi
+
+# Atuin (with pre-compiled pure-Zsh UUIDv7 session ID)
+if [[ $options[zle] = on ]]; then
+  if [[ -r "$_zsh_init_cache/atuin.zsh" ]]; then
+    source "$_zsh_init_cache/atuin.zsh"
+  elif (( $+commands[atuin] )); then
+    eval "$(atuin init zsh --disable-up-arrow)"
+  fi
+fi
+
+# Starship (auto-refreshes cache if hot-edited starship.toml is newer than cache)
+if [[ "$TERM" != "dumb" && "$TERM" != "linux" ]]; then
+  _starship_cfg="${STARSHIP_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml}"
+  if [[ -r "$_zsh_init_cache/starship.zsh" ]] && [[ -f "$_starship_cfg" ]] && zstat -L -A _sc_mtime +mtime "$_starship_cfg" 2>/dev/null && zstat -A _si_mtime +mtime "$_zsh_init_cache/starship.zsh" 2>/dev/null; then
+    if (( _sc_mtime[1] > _si_mtime[1] )) && (( $+commands[refresh-zsh-cache] )); then
+      refresh-zsh-cache starship 2>/dev/null
+    fi
+  fi
+  unset _starship_cfg _sc_mtime _si_mtime
+
+  if [[ -r "$_zsh_init_cache/starship.zsh" ]]; then
+    source "$_zsh_init_cache/starship.zsh"
+  elif (( $+commands[starship] )); then
+    eval "$(starship init zsh)"
+  fi
+fi
+unset _zsh_init_cache
+
+# --- Zsh plugins (managed by chezmoi externals) ---
+_zsh_plugins_dir="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
+
+# 1. fzf-tab must load after compinit and before autosuggestions/syntax-highlighting
+[[ -r "$_zsh_plugins_dir/fzf-tab/fzf-tab.plugin.zsh" ]] && source "$_zsh_plugins_dir/fzf-tab/fzf-tab.plugin.zsh"
+
+# 2. Autosuggestions
+[[ -r "$_zsh_plugins_dir/zsh-autosuggestions/zsh-autosuggestions.zsh" ]] && source "$_zsh_plugins_dir/zsh-autosuggestions/zsh-autosuggestions.zsh"
+
+# 3. History substring search
+if [[ -r "$_zsh_plugins_dir/zsh-history-substring-search/zsh-history-substring-search.zsh" ]]; then
+  source "$_zsh_plugins_dir/zsh-history-substring-search/zsh-history-substring-search.zsh"
+  bindkey '^[[A' history-substring-search-up
+  bindkey '^[[B' history-substring-search-down
+  [[ -n "${terminfo[kcuu1]-}" ]] && bindkey "${terminfo[kcuu1]}" history-substring-search-up
+  [[ -n "${terminfo[kcud1]-}" ]] && bindkey "${terminfo[kcud1]}" history-substring-search-down
+fi
+
+# --- User aliases, functions, and machine-local overrides ---
+[[ -r "${ZDOTDIR:-$HOME/.config/zsh}/custom.zsh" ]] && source "${ZDOTDIR:-$HOME/.config/zsh}/custom.zsh"
+[[ -r "${ZDOTDIR:-$HOME/.config/zsh}/local.zsh" ]] && source "${ZDOTDIR:-$HOME/.config/zsh}/local.zsh"
+
+# 4. Syntax highlighting must be sourced last
+[[ -r "$_zsh_plugins_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] && source "$_zsh_plugins_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+unset _zsh_plugins_dir

@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Pre-compile shell init scripts (mise, zoxide, fzf, atuin with pure-Zsh UUIDv7,
+# and starship with static PROMPT2) to avoid spawning subprocesses on every Zsh startup.
+set -euo pipefail
+
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/init"
+mkdir -p "$CACHE_DIR"
+
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+{{- if eq .chezmoi.os "darwin" }}
+{{- if eq .chezmoi.arch "amd64" }}
+export PATH="/usr/local/bin:$PATH"
+{{- else }}
+export PATH="/opt/homebrew/bin:$PATH"
+{{- end }}
+{{- end }}
+
+generate_mise() {
+  if command -v mise >/dev/null 2>&1; then
+    mise activate zsh > "$CACHE_DIR/mise.zsh.tmp"
+    mv "$CACHE_DIR/mise.zsh.tmp" "$CACHE_DIR/mise.zsh"
+  else
+    rm -f "$CACHE_DIR/mise.zsh"
+  fi
+}
+
+generate_zoxide() {
+  if command -v zoxide >/dev/null 2>&1; then
+    zoxide init zsh > "$CACHE_DIR/zoxide.zsh.tmp"
+    mv "$CACHE_DIR/zoxide.zsh.tmp" "$CACHE_DIR/zoxide.zsh"
+  else
+    rm -f "$CACHE_DIR/zoxide.zsh"
+  fi
+}
+
+generate_fzf() {
+  if command -v fzf >/dev/null 2>&1; then
+    # Disable Ctrl-R history widget because Atuin handles history search.
+    FZF_CTRL_R_COMMAND="" fzf --zsh > "$CACHE_DIR/fzf.zsh.tmp"
+    mv "$CACHE_DIR/fzf.zsh.tmp" "$CACHE_DIR/fzf.zsh"
+  else
+    rm -f "$CACHE_DIR/fzf.zsh"
+  fi
+}
+
+generate_atuin() {
+  if command -v atuin >/dev/null 2>&1; then
+    # Replace `$(atuin uuid)` with pure-Zsh UUIDv7 generation to avoid forking on startup.
+    atuin init zsh --disable-up-arrow | awk '
+      /export ATUIN_SESSION=\$\(atuin uuid\)/ {
+        print "    if [[ -n \"${EPOCHREALTIME-}\" ]]; then"
+        print "        _atuin_t=${EPOCHREALTIME}"
+        print "        _atuin_ms=$(( ${_atuin_t%.*} * 1000 + 10#${${_atuin_t#*.}[1,3]} ))"
+        print "        printf -v ATUIN_SESSION \"%012x7%03x%04x%04x%04x%04x\" \\"
+        print "            $_atuin_ms \\"
+        print "            $(( RANDOM & 0xfff )) \\"
+        print "            $(( (RANDOM & 0x3fff) | 0x8000 )) \\"
+        print "            $(( ((RANDOM << 1) | (RANDOM & 1)) & 0xffff )) \\"
+        print "            $(( ((RANDOM << 1) | (RANDOM & 1)) & 0xffff )) \\"
+        print "            $(( ((RANDOM << 1) | (RANDOM & 1)) & 0xffff ))"
+        print "        export ATUIN_SESSION"
+        print "        unset _atuin_t _atuin_ms"
+        print "    else"
+        print "        export ATUIN_SESSION=$(atuin uuid)"
+        print "    fi"
+        next
+      }
+      { print }
+    ' > "$CACHE_DIR/atuin.zsh.tmp"
+    mv "$CACHE_DIR/atuin.zsh.tmp" "$CACHE_DIR/atuin.zsh"
+  else
+    rm -f "$CACHE_DIR/atuin.zsh"
+  fi
+}
+
+generate_starship() {
+  if command -v starship >/dev/null 2>&1; then
+    local cfg="${STARSHIP_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml}"
+    local prompt2 sq="'"
+    TERM=xterm-256color STARSHIP_SHELL=zsh STARSHIP_CONFIG="$cfg" \
+      starship init zsh --print-full-init | grep -v -- '--continuation' > "$CACHE_DIR/starship.zsh.tmp"
+    prompt2="$(TERM=xterm-256color STARSHIP_SHELL=zsh STARSHIP_CONFIG="$cfg" starship prompt --continuation)"
+    printf "PROMPT2='%s'\n" "${prompt2//$sq/$sq\\$sq$sq}" >> "$CACHE_DIR/starship.zsh.tmp"
+    mv "$CACHE_DIR/starship.zsh.tmp" "$CACHE_DIR/starship.zsh"
+  else
+    rm -f "$CACHE_DIR/starship.zsh"
+  fi
+}
+
+target="${1:-all}"
+case "$target" in
+  all)
+    generate_mise
+    generate_zoxide
+    generate_fzf
+    generate_atuin
+    generate_starship
+    ;;
+  mise) generate_mise ;;
+  zoxide) generate_zoxide ;;
+  fzf) generate_fzf ;;
+  atuin) generate_atuin ;;
+  starship) generate_starship ;;
+  *)
+    echo "Usage: refresh-zsh-cache [all|mise|zoxide|fzf|atuin|starship]" >&2
+    exit 1
+    ;;
+esac

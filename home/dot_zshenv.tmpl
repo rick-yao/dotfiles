@@ -1,0 +1,81 @@
+# Managed by chezmoi — do not edit directly; edit home/dot_zshenv.tmpl instead.
+
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+
+export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
+export EDITOR="nvim"
+export PNPM_HOME="$XDG_CACHE_HOME/pnpm"
+export MYVIMRC="$XDG_CONFIG_HOME/vim/vimrc"
+
+{{- if eq .chezmoi.os "darwin" }}
+{{- $brewPrefix := "/opt/homebrew" }}
+{{- $brewRepo := "/opt/homebrew" }}
+{{- if eq .chezmoi.arch "amd64" }}
+{{-   $brewPrefix = "/usr/local" }}
+{{-   $brewRepo = "/usr/local/Homebrew" }}
+{{- end }}
+
+# Static Homebrew environment (avoids forking `brew shellenv` on every shell
+# and keeps FPATH unexported so nested zsh shells do not mismatch compinit)
+export HOMEBREW_PREFIX="{{ $brewPrefix }}"
+export HOMEBREW_CELLAR="{{ $brewPrefix }}/Cellar"
+if [[ -d "{{ $brewPrefix }}/Library/.homebrew-is-managed-by-nix" ]]; then
+  export HOMEBREW_REPOSITORY="{{ $brewPrefix }}/Library/.homebrew-is-managed-by-nix"
+else
+  export HOMEBREW_REPOSITORY="{{ $brewRepo }}"
+fi
+fpath=("{{ $brewPrefix }}/share/zsh/site-functions" $fpath)
+typeset +x FPATH
+export PATH="{{ $brewPrefix }}/bin:{{ $brewPrefix }}/sbin${PATH+:$PATH}"
+[[ -z "${MANPATH-}" ]] || { export MANPATH="${MANPATH%"${MANPATH##*[!:]}"}"; export MANPATH=":${MANPATH#"${MANPATH%%[!:]*}"}"; }
+[[ ":${INFOPATH:-}:" != *":{{ $brewPrefix }}/share/info:"* ]] && export INFOPATH="{{ $brewPrefix }}/share/info:${INFOPATH:-}"
+
+{{- if .use_mirrors }}
+# Homebrew China mirrors (Tsinghua)
+export HOMEBREW_API_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api"
+export HOMEBREW_BOTTLE_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles"
+export HOMEBREW_BREW_GIT_REMOTE="https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git"
+export HOMEBREW_CORE_GIT_REMOTE="https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/homebrew-core.git"
+{{- end }}
+
+# macOS Xcode Command Line Tools & Android SDK
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+path=(
+  "$HOME/.local/bin"
+  "$HOME/.local/share/mise/shims"
+  "$HOME/.cargo/bin"
+  "$HOME/.bun/bin"
+  "$PNPM_HOME"
+  "/Library/Developer/CommandLineTools/usr/bin"
+  $path
+  "$ANDROID_HOME/emulator"
+  "$ANDROID_HOME/platform-tools"
+  "$XDG_CONFIG_HOME/my_scripts"
+)
+{{- else }}
+{{- if and (eq .profile "workstation") (eq .chezmoi.arch "amd64") (eq .linux_ffmpeg "jellyfin") }}
+# Jellyfin FFmpeg with Intel VA-API / QSV hardware acceleration
+export LIBVA_DRIVER_NAME="iHD"
+{{- end }}
+path=(
+  "$HOME/.local/bin"
+  "$HOME/.local/share/mise/shims"
+  {{- if and (eq .profile "workstation") (eq .linux_ffmpeg "jellyfin") }}
+  "/usr/lib/jellyfin-ffmpeg"
+  {{- end }}
+  "$HOME/.cargo/bin"
+  "$HOME/.bun/bin"
+  "$PNPM_HOME"
+  $path
+  "$XDG_CONFIG_HOME/my_scripts"
+)
+{{- end }}
+
+typeset -U path fpath
+
+if [[ -f "$XDG_CONFIG_HOME/zsh/API_KEYS" ]]; then
+  source "$XDG_CONFIG_HOME/zsh/API_KEYS"
+fi

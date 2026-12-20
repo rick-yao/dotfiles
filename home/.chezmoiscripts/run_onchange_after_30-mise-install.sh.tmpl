@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# mise config hash: {{ includeTemplate "dot_config/mise/config.toml.tmpl" . | sha256sum }}
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+{{- if eq .chezmoi.os "darwin" }}
+{{- if eq .chezmoi.arch "amd64" }}
+export PATH="/usr/local/bin:$PATH"
+{{- else }}
+export PATH="/opt/homebrew/bin:$PATH"
+{{- end }}
+{{- end }}
+
+if ! command -v mise >/dev/null 2>&1; then
+  echo "[dotfiles] Installing mise into ~/.local/bin..."
+  curl -fsSL https://mise.run | sh
+fi
+
+echo "[dotfiles] Installing tools declared in ~/.config/mise/config.toml (profile: {{ .profile }})..."
+mise trust --yes "$HOME/.config/mise/config.toml" >/dev/null 2>&1 || true
+{{- if eq .profile "router" }}
+if command -v ionice >/dev/null 2>&1; then
+  MISE_JOBS=1 nice -n 19 ionice -c 3 mise install --yes
+else
+  MISE_JOBS=1 nice -n 19 mise install --yes
+fi
+{{- else }}
+mise install --yes
+{{- end }}

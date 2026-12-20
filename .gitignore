@@ -1,14 +1,12 @@
-config/nvim/plugin/
 .DS_Store
-config/tmux/tmux_plugin/
-nix/result
-result
+.vscode/
+__pycache__/
 
+config/nvim/plugin/
+config/tmux/tmux_plugin/
 config/yazi/plugins/
 config/yazi/flavors/
 
 config/zsh/nvim-secrets.env
-
-.vscode/
-
-__pycache__
+config/zsh/API_KEYS
+config/zsh/local.zsh

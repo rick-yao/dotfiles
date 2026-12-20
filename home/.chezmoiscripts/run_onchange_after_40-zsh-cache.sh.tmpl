@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# mise config hash: {{ includeTemplate "dot_config/mise/config.toml.tmpl" . | sha256sum }}
+# cache script hash: {{ includeTemplate "dot_local/bin/executable_refresh-zsh-cache.tmpl" . | sha256sum }}
+set -euo pipefail
+
+if [[ -x "$HOME/.local/bin/refresh-zsh-cache" ]]; then
+  echo "[dotfiles] Refreshing pre-compiled Zsh init caches..."
+  "$HOME/.local/bin/refresh-zsh-cache" all
+fi

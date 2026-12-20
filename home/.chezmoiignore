@@ -1,0 +1,12 @@
+{{- if ne .chezmoi.os "darwin" }}
+.config/Brewfile
+.config/alacritty
+.config/ghostty
+.config/kitty
+.config/skhd
+.config/yabai
+{{- end }}
+
+{{- if ne .profile "workstation" }}
+.cargo/config.toml
+{{- end }}

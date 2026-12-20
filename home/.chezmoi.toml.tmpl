@@ -1,0 +1,69 @@
+{{- /* Machine profile: "workstation" (macOS / Linux desktop & server) or "router" (lightweight Linux) */ -}}
+{{- $profile := env "DOTFILES_PROFILE" -}}
+{{- if eq $profile "" -}}
+{{-   $profile = promptChoiceOnce . "profile" "Select machine profile" (list "workstation" "router") "workstation" -}}
+{{- end -}}
+
+{{- /* Enable China mirrors (Tsinghua / USTC / rsproxy) */ -}}
+{{- $useMirrors := true -}}
+{{- if ne (env "DOTFILES_USE_MIRRORS") "" -}}
+{{-   $useMirrors = eq (env "DOTFILES_USE_MIRRORS") "true" -}}
+{{- else -}}
+{{-   $useMirrors = promptBoolOnce . "use_mirrors" "Use China mirrors (rsproxy / Tsinghua / USTC)" true -}}
+{{- end -}}
+
+{{- /* Git identity */ -}}
+{{- $gitName := env "DOTFILES_GIT_NAME" -}}
+{{- if eq $gitName "" -}}
+{{-   $gitName = promptStringOnce . "git_name" "Git user.name" "Rick Yao" -}}
+{{- end -}}
+
+{{- $gitEmail := env "DOTFILES_GIT_EMAIL" -}}
+{{- if eq $gitEmail "" -}}
+{{-   $gitEmail = promptStringOnce . "git_email" "Git user.email" "abneryaoo@gmail.com" -}}
+{{- end -}}
+
+{{- /* Linux workstation FFmpeg strategy:
+     - "jellyfin": Debian/Ubuntu official jellyfin-ffmpeg (latest FFmpeg + Intel VA-API/QSV drivers)
+     - "mise-conda": Latest FFmpeg via mise conda-forge backend (cross-distro, no root needed)
+     - "system": Distro native ffmpeg package (recommended on Arch/Fedora/Tumbleweed)
+     - "none": Skip managing ffmpeg */ -}}
+{{- $linuxFfmpeg := "none" -}}
+{{- if and (eq .chezmoi.os "linux") (eq $profile "workstation") -}}
+{{-   $linuxFfmpeg = env "DOTFILES_LINUX_FFMPEG" -}}
+{{-   if eq $linuxFfmpeg "" -}}
+{{-     $defaultFfmpeg := "mise-conda" -}}
+{{-     $distroId := dig "osRelease" "id" "" .chezmoi -}}
+{{-     if and (eq .chezmoi.arch "amd64") (or (eq $distroId "ubuntu") (eq $distroId "debian")) -}}
+{{-       $defaultFfmpeg = "jellyfin" -}}
+{{-     end -}}
+{{-     $linuxFfmpeg = promptChoiceOnce . "linux_ffmpeg" "Linux FFmpeg provider" (list "jellyfin" "mise-conda" "system" "none") $defaultFfmpeg -}}
+{{-   end -}}
+{{- end -}}
+
+{{- /* macOS optional toggles */ -}}
+{{- $macosDefaults := true -}}
+{{- $macosBrew := true -}}
+{{- if eq .chezmoi.os "darwin" -}}
+{{-   if ne (env "DOTFILES_MACOS_DEFAULTS") "" -}}
+{{-     $macosDefaults = eq (env "DOTFILES_MACOS_DEFAULTS") "true" -}}
+{{-   else -}}
+{{-     $macosDefaults = promptBoolOnce . "macos_defaults" "Apply macOS system defaults & TouchID sudo" true -}}
+{{-   end -}}
+{{-   if ne (env "DOTFILES_MACOS_BREW") "" -}}
+{{-     $macosBrew = eq (env "DOTFILES_MACOS_BREW") "true" -}}
+{{-   else -}}
+{{-     $macosBrew = promptBoolOnce . "macos_brew" "Manage macOS packages via Homebrew Brewfile" true -}}
+{{-   end -}}
+{{- end -}}
+
+sourceDir = {{ .chezmoi.workingTree | quote }}
+
+[data]
+    profile = {{ $profile | quote }}
+    use_mirrors = {{ $useMirrors }}
+    git_name = {{ $gitName | quote }}
+    git_email = {{ $gitEmail | quote }}
+    linux_ffmpeg = {{ $linuxFfmpeg | quote }}
+    macos_defaults = {{ $macosDefaults }}
+    macos_brew = {{ $macosBrew }}

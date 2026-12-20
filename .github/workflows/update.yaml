@@ -1,6 +1,10 @@
-name: Nix Flake and Submodule Update
+name: Dotfiles Validate & Submodule Update
 
 on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
   schedule:
     # Daily at 17:00 UTC (01:00 CST), 1 hour after rick.nvim's scheduled update (16:00 UTC)
     - cron: "0 17 * * *"
@@ -12,11 +16,88 @@ permissions:
   contents: write
 
 concurrency:
-  group: update-flake-and-submodule
+  group: dotfiles-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  update-flake-and-submodule:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: "recursive"
+
+      - name: Install chezmoi
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          sh -c "$(curl -fsLS get.chezmoi.io)" -- -b "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Validate shell scripts syntax
+        run: |
+          bash -n bootstrap.sh try-shell.sh
+
+      - name: Validate chezmoi templates across all profiles
+        run: |
+          set -euo pipefail
+          test_profile() {
+            local name="$1" os="$2" arch="$3" profile="$4" ffmpeg="$5"
+            local tmpdir
+            tmpdir="$(mktemp -d)"
+            echo "=== Validating profile: $name (os=$os arch=$arch profile=$profile ffmpeg=$ffmpeg) ==="
+            local cfg="$tmpdir/chezmoi.toml"
+            cat > "$cfg" <<EOF
+          sourceDir = "$PWD"
+          [data]
+            profile = "$profile"
+            use_mirrors = true
+            git_name = "Rick Yao"
+            git_email = "abneryaoo@gmail.com"
+            linux_ffmpeg = "$ffmpeg"
+            macos_defaults = true
+            macos_brew = true
+          EOF
+            local flags=(--config "$cfg" --source "$PWD" --override-data "{\"chezmoi\":{\"os\":\"$os\",\"arch\":\"$arch\"}}")
+
+            # Verify mise and cargo configs render to valid TOML
+            chezmoi execute-template "${flags[@]}" < home/dot_config/mise/config.toml.tmpl > "$tmpdir/mise.toml"
+            python3 -c "import tomllib; tomllib.load(open('$tmpdir/mise.toml', 'rb'))"
+            chezmoi execute-template "${flags[@]}" < home/dot_cargo/config.toml.tmpl > "$tmpdir/cargo.toml"
+            python3 -c "import tomllib; tomllib.load(open('$tmpdir/cargo.toml', 'rb'))"
+
+            # Verify all core templates render cleanly
+            for tmpl in \
+              home/dot_zshenv.tmpl \
+              home/dot_config/zsh/dot_zshrc.tmpl \
+              home/dot_config/git/config.tmpl \
+              home/private_dot_ssh/private_config.tmpl \
+              home/dot_cargo/config.toml.tmpl \
+              home/dot_config/Brewfile.tmpl \
+              home/.chezmoiexternal.toml.tmpl; do
+              chezmoi execute-template "${flags[@]}" < "$tmpl" >/dev/null
+            done
+
+            # Verify rendered bash scripts pass syntax check
+            for script in home/.chezmoiscripts/*.sh.tmpl home/dot_local/bin/executable_refresh-zsh-cache.tmpl; do
+              local out="$tmpdir/$(basename "$script" .tmpl)"
+              chezmoi execute-template "${flags[@]}" < "$script" > "$out"
+              if [[ -s "$out" ]]; then
+                bash -n "$out"
+              fi
+            done
+            rm -rf "$tmpdir"
+          }
+
+          test_profile "mac-arm64" "darwin" "arm64" "workstation" "none"
+          test_profile "mac-amd64" "darwin" "amd64" "workstation" "none"
+          test_profile "linux-jellyfin" "linux" "amd64" "workstation" "jellyfin"
+          test_profile "linux-conda" "linux" "arm64" "workstation" "mise-conda"
+          test_profile "router-arm64" "linux" "arm64" "router" "none"
+
+  update-nvim-submodule:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'
+    needs: validate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -37,45 +118,8 @@ jobs:
           git add config/nvim
           if ! git diff --cached --quiet; then
             git commit -m "chore(deps): update nvim submodule"
+            git pull --rebase origin main
+            git push origin HEAD:main
           else
             echo "No nvim submodule changes"
           fi
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@v27
-
-      - name: Update shuck binary release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 machines/scripts/update_shuck.py
-          git add home-manager/packages/shuck-sources.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(deps): update shuck binary release"
-          else
-            echo "No shuck release changes"
-          fi
-
-      - name: Update flake.lock
-        run: |
-          nix flake update --option accept-flake-config false
-          git add flake.lock
-          if ! git diff --cached --quiet; then
-            git commit -m "chore(deps): update flake.lock"
-          else
-            echo "No flake.lock changes"
-          fi
-
-      - name: Verify flake evaluation and push to main
-        run: |
-          if [ "$(git rev-list --count origin/main..HEAD)" -eq 0 ]; then
-            echo "No updates to push"
-            exit 0
-          fi
-
-          nix eval --option accept-flake-config false .#darwinConfigurations.mac.system.drvPath
-          nix eval --option accept-flake-config false .#homeConfigurations.linux.activationPackage.drvPath
-          nix eval --option accept-flake-config false .#homeConfigurations.router.activationPackage.drvPath
-
-          git pull --rebase origin main
-          git push origin HEAD:main

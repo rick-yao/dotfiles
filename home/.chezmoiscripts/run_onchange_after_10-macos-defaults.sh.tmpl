@@ -1,0 +1,87 @@
+{{- if and (eq .chezmoi.os "darwin") .macos_defaults -}}
+#!/usr/bin/env bash
+# Declarative macOS system preferences + TouchID/WatchID sudo (migrated from machines/darwin/).
+set -euo pipefail
+
+echo "[dotfiles] Applying macOS system preferences..."
+
+# --- Dock ---
+defaults write com.apple.dock autohide -bool true
+defaults write com.apple.dock show-recents -bool false
+defaults write com.apple.dock wvous-bl-corner -int 5
+
+# --- Finder ---
+defaults write com.apple.finder _FXShowPosixPathInTitle -bool true
+defaults write com.apple.finder AppleShowAllExtensions -bool true
+defaults write com.apple.finder FXEnableExtensionChangeWarning -bool false
+defaults write com.apple.finder ShowPathbar -bool true
+defaults write com.apple.finder FXPreferredGroupBy -string "Kind"
+defaults write com.apple.finder ShowExternalHardDrivesOnDesktop -bool true
+defaults write com.apple.finder ShowMountedServersOnDesktop -bool true
+defaults write com.apple.finder ShowRemovableMediaOnDesktop -bool true
+defaults write com.apple.finder _FXSortFoldersFirst -bool true
+defaults write com.apple.finder FXDefaultSearchScope -string "SCcf"
+
+# --- NSGlobalDomain ---
+defaults write NSGlobalDomain com.apple.swipescrolldirection -bool true
+defaults write NSGlobalDomain com.apple.sound.beep.feedback -int 0
+defaults write NSGlobalDomain AppleInterfaceStyleSwitchesAutomatically -bool true
+defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
+defaults write NSGlobalDomain InitialKeyRepeat -int 15
+defaults write NSGlobalDomain KeyRepeat -int 2
+defaults write NSGlobalDomain NSAutomaticCapitalizationEnabled -bool false
+defaults write NSGlobalDomain NSAutomaticDashSubstitutionEnabled -bool false
+defaults write NSGlobalDomain NSAutomaticPeriodSubstitutionEnabled -bool false
+defaults write NSGlobalDomain NSAutomaticQuoteSubstitutionEnabled -bool false
+defaults write NSGlobalDomain NSAutomaticSpellingCorrectionEnabled -bool false
+defaults write NSGlobalDomain NSNavPanelExpandedStateForSaveMode -bool true
+defaults write NSGlobalDomain NSNavPanelExpandedStateForSaveMode2 -bool true
+defaults write NSGlobalDomain AppleICUForce24HourTime -bool true
+defaults write NSGlobalDomain WebKitDeveloperExtras -bool true
+
+# --- Desktop Services, Screensaver & Privacy ---
+defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
+defaults write com.apple.desktopservices DSDontWriteUSBStores -bool true
+defaults write com.apple.screensaver askForPassword -int 1
+defaults write com.apple.screensaver askForPasswordDelay -int 0
+defaults write com.apple.AdLib allowApplePersonalizedAdvertising -bool false
+
+# --- System-level loginwindow & TouchID/WatchID sudo (only prompt sudo if needed) ---
+configure_sudo_local() {
+  local sudo_local="/etc/pam.d/sudo_local"
+  local needs_tid=1
+  local needs_watch=0
+  if [[ -f "$sudo_local" ]] && grep -qE '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_tid\.so' "$sudo_local"; then
+    needs_tid=0
+  fi
+  if [[ -f /usr/lib/pam/pam_watchid.so.2 ]]; then
+    if [[ ! -f "$sudo_local" ]] || ! grep -qE '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_watchid\.so' "$sudo_local"; then
+      needs_watch=1
+    fi
+  fi
+
+  if [[ "$needs_tid" -eq 0 && "$needs_watch" -eq 0 ]]; then
+    return 0
+  fi
+
+  if ! command -v sudo >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "[dotfiles] Configuring TouchID/WatchID sudo in $sudo_local (requires sudo)..."
+  local content="# Managed by dotfiles\n"
+  if [[ -f /usr/lib/pam/pam_watchid.so.2 ]]; then
+    content+="auth       sufficient     pam_watchid.so\n"
+  fi
+  content+="auth       sufficient     pam_tid.so\n"
+  printf '%b' "$content" | sudo tee "$sudo_local" >/dev/null
+  sudo chmod 0644 "$sudo_local"
+  sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false
+  sudo defaults write /Library/Preferences/com.apple.loginwindow SHOWFULLNAME -bool true
+}
+
+configure_sudo_local
+
+killall Dock Finder >/dev/null 2>&1 || true
+echo "[dotfiles] macOS preferences applied (some settings take effect after re-login)."
+{{- end -}}

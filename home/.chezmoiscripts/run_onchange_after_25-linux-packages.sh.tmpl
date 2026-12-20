@@ -1,0 +1,157 @@
+{{- if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+# Profile: {{ .profile }} | Arch: {{ .chezmoi.arch }} | FFmpeg: {{ .linux_ffmpeg }}
+# Installs OS-native utilities & C/C++ libraries not managed by mise.
+# Gracefully skips when running without root/sudo (unprivileged servers & containers).
+set -euo pipefail
+
+SUDO=""
+if [[ "$(id -u)" -ne 0 ]]; then
+  if command -v sudo >/dev/null 2>&1; then
+    SUDO="sudo"
+  else
+    echo "[dotfiles] Skipping native Linux packages (non-root and sudo not available)."
+    exit 0
+  fi
+fi
+
+# In non-interactive mode, avoid hanging on sudo password prompts.
+if [[ -n "$SUDO" && ! -t 0 ]]; then
+  if ! sudo -n true 2>/dev/null; then
+    echo "[dotfiles] Skipping native Linux packages (non-interactive shell without passwordless sudo)."
+    exit 0
+  fi
+fi
+
+PROFILE="{{ .profile }}"
+ARCH="{{ .chezmoi.arch }}"
+FFMPEG_MODE="{{ .linux_ffmpeg }}"
+
+install_jellyfin_ffmpeg_apt() {
+  local distro_id codename
+  # shellcheck disable=SC1091
+  . /etc/os-release
+  distro_id="${ID:-debian}"
+  codename="${VERSION_CODENAME:-}"
+  if [[ -z "$codename" ]] || [[ "$distro_id" != "ubuntu" && "$distro_id" != "debian" ]]; then
+    echo "[dotfiles] jellyfin-ffmpeg APT repo requires Debian/Ubuntu; skipping."
+    return 0
+  fi
+
+  local repo_base="${JELLYFIN_REPO_URL:-https://repo.jellyfin.org}"
+  local keyring="/etc/apt/keyrings/jellyfin.gpg"
+  local sources="/etc/apt/sources.list.d/jellyfin.sources"
+
+  $SUDO mkdir -p /etc/apt/keyrings
+  if [[ ! -f "$keyring" ]]; then
+    curl -fsSL "${repo_base}/jellyfin_team.gpg.key" | gpg --dearmor | $SUDO tee "$keyring" >/dev/null
+    $SUDO chmod 0644 "$keyring"
+  fi
+
+  cat <<EOF | $SUDO tee "$sources" >/dev/null
+Types: deb
+URIs: ${repo_base}/${distro_id}
+Suites: ${codename}
+Components: main
+Architectures: $(dpkg --print-architecture)
+Signed-By: ${keyring}
+EOF
+
+  $SUDO apt-get update -qq
+  if apt-cache show jellyfin-ffmpeg7 >/dev/null 2>&1; then
+    $SUDO apt-get install -y --no-install-recommends jellyfin-ffmpeg7 libva-utils
+  elif apt-cache show jellyfin-ffmpeg6 >/dev/null 2>&1; then
+    $SUDO apt-get install -y --no-install-recommends jellyfin-ffmpeg6 libva-utils
+  else
+    echo "[dotfiles] Warning: jellyfin-ffmpeg package not found for ${distro_id}/${codename}."
+  fi
+}
+
+if command -v apt-get >/dev/null 2>&1; then
+  pkgs=(zsh curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
+  if [[ "$PROFILE" == "workstation" ]]; then
+    pkgs+=(
+      axel build-essential chafa cowsay gnupg imagemagick
+      libsecret-1-0 lua5.4 pkg-config poppler-utils
+    )
+    if [[ "$FFMPEG_MODE" != "mise-conda" ]]; then
+      pkgs+=(libimage-exiftool-perl)
+    fi
+    if [[ "$FFMPEG_MODE" == "system" ]]; then
+      pkgs+=(ffmpeg)
+      if [[ "$ARCH" == "amd64" ]]; then
+        pkgs+=(intel-media-va-driver i965-va-driver libva2 vainfo)
+      fi
+    fi
+  fi
+
+  echo "[dotfiles] Installing native apt packages (${PROFILE})..."
+  $SUDO apt-get update -qq
+  $SUDO apt-get install -y --no-install-recommends "${pkgs[@]}"
+
+  if [[ "$PROFILE" == "workstation" && "$FFMPEG_MODE" == "jellyfin" ]]; then
+    echo "[dotfiles] Installing jellyfin-ffmpeg (latest FFmpeg + Intel VA-API/QSV)..."
+    install_jellyfin_ffmpeg_apt
+  fi
+
+elif command -v dnf >/dev/null 2>&1; then
+  pkgs=(zsh curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
+  if [[ "$PROFILE" == "workstation" ]]; then
+    pkgs+=(
+      axel chafa gcc gcc-c++ gnupg2 ImageMagick libsecret lua
+      pkgconf-pkg-config poppler-utils
+    )
+    if [[ "$FFMPEG_MODE" != "mise-conda" ]]; then
+      pkgs+=(perl-Image-ExifTool)
+    fi
+    if [[ "$FFMPEG_MODE" == "system" || "$FFMPEG_MODE" == "jellyfin" ]]; then
+      pkgs+=(ffmpeg-free)
+      if [[ "$ARCH" == "amd64" ]]; then
+        pkgs+=(intel-media-driver libva-utils)
+      fi
+    fi
+  fi
+  echo "[dotfiles] Installing native dnf packages (${PROFILE})..."
+  $SUDO dnf install -y "${pkgs[@]}"
+
+elif command -v pacman >/dev/null 2>&1; then
+  pkgs=(zsh curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
+  if [[ "$PROFILE" == "workstation" ]]; then
+    pkgs+=(
+      axel base-devel chafa cowsay gnupg imagemagick libsecret lua
+      pkgconf poppler
+    )
+    if [[ "$FFMPEG_MODE" != "mise-conda" ]]; then
+      pkgs+=(perl-image-exiftool)
+    fi
+    if [[ "$FFMPEG_MODE" == "system" || "$FFMPEG_MODE" == "jellyfin" ]]; then
+      pkgs+=(ffmpeg)
+      if [[ "$ARCH" == "amd64" ]]; then
+        pkgs+=(intel-media-driver libva-intel-driver libva-utils)
+      fi
+    fi
+  fi
+  echo "[dotfiles] Installing native pacman packages (${PROFILE})..."
+  $SUDO pacman -Sy --needed --noconfirm "${pkgs[@]}"
+
+elif command -v apk >/dev/null 2>&1; then
+  pkgs=(zsh curl ca-certificates git htop iperf3 ncdu smartmontools unzip wget)
+  if [[ "$PROFILE" == "workstation" ]]; then
+    pkgs+=(build-base chafa gnupg imagemagick libsecret lua5.4 pkgconf poppler-utils)
+    if [[ "$FFMPEG_MODE" == "system" || "$FFMPEG_MODE" == "jellyfin" ]]; then
+      pkgs+=(ffmpeg)
+    fi
+  fi
+  echo "[dotfiles] Installing native apk packages (${PROFILE})..."
+  $SUDO apk add --no-cache "${pkgs[@]}"
+
+elif command -v opkg >/dev/null 2>&1; then
+  # Lightweight OpenWrt router support
+  echo "[dotfiles] Installing minimal opkg packages for router..."
+  $SUDO opkg update
+  $SUDO opkg install zsh curl ca-bundle git htop iperf3 ncdu unzip wget-ssl || true
+
+else
+  echo "[dotfiles] Unsupported Linux package manager; skipping native package install."
+fi
+{{- end -}}
