@@ -98,7 +98,7 @@ All major runtimes are managed by `mise` (shims in `~/.local/share/mise/shims`):
 | Stack | Commands | Scope |
 | --- | --- | --- |
 | Tool & Dotfile Managers | `mise`, `chezmoi` | All |
-| JavaScript / TypeScript | `node` (LTS), `pnpm`, `yarn`, `bun`, `deno` | Workstation |
+| JavaScript / TypeScript | `node` (LTS), `pnpm`, `bun`, `deno` | Workstation |
 | Python | `python3` (3.14), `uv` | Workstation |
 | Go | `go` | Workstation |
 | Rust | `rustc`, `cargo`, `rustup`, `rust-analyzer` (with `rust-src`) | Workstation |

@@ -9,7 +9,7 @@
 | 层次 | 承载工具 | 职责 |
 | --- | --- | --- |
 | **配置模板、软链、插件与钩子** | **chezmoi** | 多端条件模板、动态 `workingTree` 热编辑软链、Zsh 插件与 `tmux/tpm` 外部资源管理、幂等变更脚本 |
-| **跨平台 CLI 与语言运行时** | **mise** | 统一管理三端核心 CLI（Aqua / GitHub Releases 预编译二进制）、长尾工具（`shuck`、`ouch`、`tailspin`、`asciinema`）及语言运行时（Node / pnpm / yarn / Bun / Deno / Python / uv / Go / Rust） |
+| **跨平台 CLI 与语言运行时** | **mise** | 统一管理三端核心 CLI（Aqua / GitHub Releases 预编译二进制）、长尾工具（`shuck`、`ouch`、`tailspin`、`asciinema`）及语言运行时（Node / pnpm / Bun / Deno / Python / uv / Go / Rust） |
 | **macOS GUI 与系统偏好** | **原生 Brewfile + defaults 脚本** | `brew bundle install --no-upgrade` + `brew bundle cleanup --force --zap --formula --cask --tap` 管理 Taps / Formulae / Casks；幂等脚本配置 Dock / Finder / NSGlobalDomain 与 TouchID / WatchID sudo |
 | **Linux 原生工具与硬件加速** | **系统包管理器 / jellyfin-ffmpeg / mise conda** | 支持 `apt` / `dnf` / `pacman` / `apk`（无 root 自动安全跳过）；支持 `jellyfin`（Ubuntu/Debian Intel VA-API/QSV）、`mise-conda`（跨发行版无 root）与 `system` 三种 FFmpeg 方案 |
 

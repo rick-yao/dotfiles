@@ -33,7 +33,7 @@ ARCH="{{ .chezmoi.arch }}"
 FFMPEG_MODE="{{ .linux_ffmpeg }}"
 
 apt_install() {
-  $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
+  $SUDO env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get install -y --no-install-recommends "$@"
 }
 
 install_jellyfin_ffmpeg_apt() {
