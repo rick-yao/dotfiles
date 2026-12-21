@@ -64,9 +64,9 @@ EOF
 
   $SUDO apt-get update -qq
   if apt-cache show jellyfin-ffmpeg7 >/dev/null 2>&1; then
-    $SUDO apt-get install -y --no-install-recommends jellyfin-ffmpeg7 vainfo
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jellyfin-ffmpeg7 vainfo
   elif apt-cache show jellyfin-ffmpeg6 >/dev/null 2>&1; then
-    $SUDO apt-get install -y --no-install-recommends jellyfin-ffmpeg6 vainfo
+    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jellyfin-ffmpeg6 vainfo
   else
     echo "[dotfiles] Warning: jellyfin-ffmpeg package not found for ${distro_id}/${codename}."
   fi
@@ -92,7 +92,7 @@ if command -v apt-get >/dev/null 2>&1; then
 
   echo "[dotfiles] Installing native apt packages (${PROFILE})..."
   $SUDO apt-get update -qq
-  $SUDO apt-get install -y --no-install-recommends "${pkgs[@]}"
+  $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${pkgs[@]}"
 
   if [[ "$PROFILE" == "workstation" && "$FFMPEG_MODE" == "jellyfin" ]]; then
     echo "[dotfiles] Installing jellyfin-ffmpeg (latest FFmpeg + Intel VA-API/QSV)..."
