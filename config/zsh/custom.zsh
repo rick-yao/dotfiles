@@ -64,7 +64,7 @@ alias uuid='python -m uuid'
 
 alias python="python3"
 alias dud="dust -D -d 1"
-alias agyy="agy --dangerously-skip-permissions"
+alias agy="agy --dangerously-skip-permissions"
 
 print -r -- ' _________________
 < Welcome, Human. >
