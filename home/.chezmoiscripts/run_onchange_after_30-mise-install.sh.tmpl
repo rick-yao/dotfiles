@@ -3,6 +3,9 @@
 set -euo pipefail
 
 export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+{{- if eq .chezmoi.uid "0" }}
+export MISE_IGNORED_CONFIG_PATHS="/home"
+{{- end }}
 {{- if eq .chezmoi.os "darwin" }}
 {{- if eq .chezmoi.arch "amd64" }}
 export PATH="/usr/local/bin:$PATH"

@@ -311,14 +311,15 @@ def verify_root_account(repo_dir: Path) -> None:
     assert "neovim" not in root_mise_cfg, "root mise config must skip neovim (f1ba43f)"
     assert not Path("/root/.config/nvim").exists() and not Path("/root/.config/nvim").is_symlink()
 
-    # Place a marker mise.toml inside /home/tester/dotfiles and confirm root's mise ignores it.
+    # Place a marker mise.toml inside /home/tester/dotfiles and confirm root's zsh env
+    # (MISE_IGNORED_CONFIG_PATHS=/home from ~/.zshenv) ignores all /home mise configs.
     marker_mise = repo_dir / "mise.toml"
     marker_mise.write_text('[env]\nLEAKED_FROM_HOME_MISE = "1"\n', encoding="utf-8")
     try:
-        cfg_res = run_as_user(root_pw, ["mise", "config"], cwd=str(repo_dir), env=root_env, timeout=30)
+        cfg_res = run_as_user(root_pw, ["zsh", "-c", "mise config"], cwd=str(repo_dir), env=root_env, timeout=30)
         assert cfg_res.returncode == 0, f"root mise config failed: {cfg_res.stderr}"
         assert "/home/" not in cfg_res.stdout, (
-            f"root mise loaded a config under /home despite ignored_config_paths!:\n{cfg_res.stdout}"
+            f"root mise loaded a config under /home despite MISE_IGNORED_CONFIG_PATHS!:\n{cfg_res.stdout}"
         )
     finally:
         marker_mise.unlink(missing_ok=True)

@@ -21,7 +21,7 @@ define LINUX_ROOT_RUN
 					$${HTTPS_PROXY:+HTTPS_PROXY="$$HTTPS_PROXY"} \
 					$${ALL_PROXY:+ALL_PROXY="$$ALL_PROXY"} \
 					$${NO_PROXY:+NO_PROXY="$$NO_PROXY"} \
-					bash -c 'cd "$$HOME"; export PATH="$$HOME/.local/bin:$$HOME/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"; $(1)'; \
+					bash -c 'cd "$$HOME"; export MISE_IGNORED_CONFIG_PATHS="/home"; export PATH="$$HOME/.local/bin:$$HOME/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"; $(1)'; \
 			fi; \
 		fi; \
 	fi
