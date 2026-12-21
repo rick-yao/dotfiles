@@ -67,7 +67,7 @@ elif (( $+commands[zoxide] )); then
 fi
 
 # FZF (Ctrl-T / Alt-C; Ctrl-R is handled by Atuin)
-if [[ $options[zle] = on ]]; then
+if [[ -o zle && -t 0 ]]; then
   if [[ -r "$_zsh_init_cache/fzf.zsh" ]]; then
     source "$_zsh_init_cache/fzf.zsh"
   elif (( $+commands[fzf] )); then
@@ -76,7 +76,7 @@ if [[ $options[zle] = on ]]; then
 fi
 
 # Atuin (with pre-compiled pure-Zsh UUIDv7 session ID)
-if [[ $options[zle] = on ]]; then
+if [[ -o zle && -t 0 ]]; then
   if [[ -r "$_zsh_init_cache/atuin.zsh" ]]; then
     source "$_zsh_init_cache/atuin.zsh"
   elif (( $+commands[atuin] )); then
@@ -105,7 +105,7 @@ unset _zsh_init_cache
 # --- Zsh plugins (managed by chezmoi externals; require ZLE) ---
 _zsh_plugins_dir="${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
 
-if [[ -o zle ]]; then
+if [[ -o zle && -t 0 ]]; then
   # 1. fzf-tab must load after compinit and before autosuggestions/syntax-highlighting
   [[ -r "$_zsh_plugins_dir/fzf-tab/fzf-tab.plugin.zsh" ]] && source "$_zsh_plugins_dir/fzf-tab/fzf-tab.plugin.zsh"
 
@@ -127,7 +127,7 @@ fi
 [[ -r "${ZDOTDIR:-$HOME/.config/zsh}/local.zsh" ]] && source "${ZDOTDIR:-$HOME/.config/zsh}/local.zsh"
 
 # 4. Syntax highlighting must be sourced last
-if [[ -o zle ]]; then
+if [[ -o zle && -t 0 ]]; then
   [[ -r "$_zsh_plugins_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]] && source "$_zsh_plugins_dir/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
 fi
 unset _zsh_plugins_dir

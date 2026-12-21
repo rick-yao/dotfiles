@@ -343,10 +343,12 @@ def verify_zsh_runtime(repo_copy: Path, fake_home: Path, env: dict[str, str]) ->
             "-c",
             'print -r -- "EDITOR=$EDITOR|ZDOTDIR=$ZDOTDIR|API=$E2E_API_KEY_LOADED|LOCAL=$E2E_LOCAL_ZSH_LOADED|PATH=$PATH"',
         ],
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         env=env,
         timeout=30,
+        start_new_session=True,
     )
     assert res.returncode == 0, f"zsh -i -c failed (rc={res.returncode}): stderr={res.stderr}"
     assert res.stderr.strip() == "", f"Unexpected stderr from zsh -i -c:\n{res.stderr}"

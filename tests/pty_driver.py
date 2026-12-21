@@ -298,11 +298,18 @@ class PtySession:
             self._read_once(min(0.15, remaining))
 
         rc = self.proc.wait(timeout=10)
-        if check_final_tty and last_tty_flags is not None:
-            missing = [k for k in ("ICRNL", "OPOST", "ISIG") if not last_tty_flags[k]]
+        # Re-read TTY flags AFTER the child exits so temporary raw-mode relays
+        # (e.g. Linux `sudo` with `Defaults use_pty`) have restored the outer PTY.
+        final_tty_flags = last_tty_flags
+        try:
+            final_tty_flags = self.tty_flags()
+        except OSError:
+            pass
+        if check_final_tty and final_tty_flags is not None:
+            missing = [k for k in ("ICRNL", "OPOST", "ISIG") if not final_tty_flags[k]]
             if missing:
                 raise PtyError(
-                    f"Process left PTY corrupted on exit (missing {missing}, flags={last_tty_flags})\n"
+                    f"Process left PTY corrupted on exit (missing {missing}, flags={final_tty_flags})\n"
                     f"--- Full clean transcript (tail) ---\n{self._clean_buf[-4000:]}"
                 )
 
