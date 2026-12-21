@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Remove ~/.gitconfig so it does not shadow ~/.config/git/config.
+if [[ -f "$HOME/.gitconfig" && ! -L "$HOME/.gitconfig" ]]; then
+  rm -f "$HOME/.gitconfig"
+fi
+
+# Remove stale ~/.config/nvim symlink on root (root does not install neovim).
+if [[ "$(id -u)" -eq 0 && -L "$HOME/.config/nvim" ]]; then
+  rm -f "$HOME/.config/nvim"
+fi

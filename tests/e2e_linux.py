@@ -24,11 +24,11 @@ from pathlib import Path
 from e2e_common import (
     ZSH_ERROR_MARKERS,
     apply_passthrough_env,
-    assert_legacy_nix_migrated,
+    assert_home_prepared,
     chezmoi_base_prompt_rules,
     copy_repo_snapshot,
     extract_probe_path,
-    seed_legacy_nix_state,
+    seed_local_overrides,
     sudo_password_rule,
 )
 from pty_driver import PromptRule, PtyError, PtySession
@@ -36,7 +36,6 @@ from pty_driver import PromptRule, PtyError, PtySession
 TEST_USER = "tester"
 TEST_PASS = "linux-e2e-pass"
 SUDO_PROMPT_RE = rf"\[sudo\] password for {TEST_USER}:\s*"
-HISTORY_MARKER = "migrated-linux-history"
 
 
 def log(msg: str) -> None:
@@ -331,7 +330,7 @@ def run_workstation_jellyfin(src_repo: Path) -> None:
     user_home = Path(pw.pw_dir)
     repo_dir = user_home / "dotfiles"
     prepare_repo_for_user(src_repo, repo_dir, pw)
-    seed_legacy_nix_state(user_home, user_home / ".legacy-nix-store", history_marker=HISTORY_MARKER)
+    seed_local_overrides(user_home)
     run(["chown", "-R", f"{pw.pw_uid}:{pw.pw_gid}", str(user_home)])
     env = user_env(pw)
 
@@ -349,7 +348,7 @@ def run_workstation_jellyfin(src_repo: Path) -> None:
     ]
     drive_pty_command(pw, ["bash", str(repo_dir / "bootstrap.sh")], cwd=repo_dir, env=env, rules=rules, timeout=900)
 
-    log("Step 2/5: Verifying tester config, legacy migration, jellyfin-ffmpeg, and idempotency...")
+    log("Step 2/5: Verifying tester config, local overrides, jellyfin-ffmpeg, and idempotency...")
     parsed = tomllib.loads((user_home / ".config" / "chezmoi" / "chezmoi.toml").read_text(encoding="utf-8"))
     assert parsed.get("progress") is False, parsed
     data = parsed["data"]
@@ -358,7 +357,7 @@ def run_workstation_jellyfin(src_repo: Path) -> None:
     assert data["linux_ffmpeg"] == "jellyfin", data
     assert data["linux_root_router"] is True, data
 
-    assert_legacy_nix_migrated(user_home, history_marker=HISTORY_MARKER)
+    assert_home_prepared(user_home)
 
     # Verify real apt packages: jellyfin-ffmpeg7 + vainfo + vim + zsh (7c67edc, 2c308ed).
     ff_res = run(["/usr/lib/jellyfin-ffmpeg/ffmpeg", "-version"], capture_output=True)

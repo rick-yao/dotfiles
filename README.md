@@ -1,6 +1,6 @@
 # Rick's Dotfiles
 
-基于 **chezmoi + mise + Homebrew (Brewfile)** 的轻量级跨平台开发环境配置。零守护进程、无需 Nix 或 root 前置依赖，一套仓库覆盖 **macOS（Apple Silicon / Intel）**、**Linux 桌面 / 服务器（含无 root 环境与容器）** 与 **轻量 Linux 软路由 / 低配 VPS**。
+基于 **chezmoi + mise + Homebrew (Brewfile)** 的轻量级跨平台开发环境配置。零守护进程、无需 root 前置依赖，一套仓库覆盖 **macOS（Apple Silicon / Intel）**、**Linux 桌面 / 服务器（含无 root 环境与容器）** 与 **轻量 Linux 软路由 / 低配 VPS**。
 
 ## 架构设计
 
@@ -53,7 +53,7 @@
 │   │   ├── mise/config.toml.tmpl                  # 跨平台工具与运行时声明（支持清华 conda-forge / rsproxy 镜像）
 │   │   └── zsh/dot_zshrc.tmpl                     # 24h compinit 缓存 + 零 fork 预编译 init + 4 插件加载
 │   └── .chezmoiscripts/
-│       ├── run_onchange_before_10-migrate-legacy.sh.tmpl # 清理旧 ~/.gitconfig 并迁移 ~/.config/zsh-nix/.zsh_history
+│       ├── run_onchange_before_10-prepare-home.sh.tmpl  # 清理遮蔽 XDG 配置的 ~/.gitconfig 及 root 残留 nvim 软链
 │       ├── run_onchange_after_10-macos-defaults.sh.tmpl  # macOS 系统偏好 + TouchID/WatchID sudo_local
 │       ├── run_onchange_after_20-brew-bundle.sh.tmpl     # macOS brew bundle install --no-upgrade + cleanup
 │       ├── run_onchange_after_25-linux-packages.sh.tmpl  # Linux 发行版原生包与 jellyfin-ffmpeg（无 root 自动跳过）
@@ -181,7 +181,7 @@ make deploy-router-dry
 
 ## Zsh 启动性能优化
 
-脱离 Nix 后在 Apple Silicon macOS 上实测 `hyperfine 'zsh -i -c exit'` 稳定在 **~45 ms / ~5.6 MiB**（快于原 Nix 方案）：
+在 Apple Silicon macOS 上实测 `hyperfine 'zsh -i -c exit'` 稳定在 **~45 ms / ~5.6 MiB**：
 
 - **24 小时 `compinit` 缓存 + `zcompile`**：纯 Zsh `zsh/stat` 校验 `.zshrc` 修改时间，并将 `.zcompdump` 编译为 `.zwc` 字节码（单 `compinit -C` 从 ~15 ms 降至 ~2.7 ms）；
 - **零 fork 预编译与字节码化**：`refresh-zsh-cache` 预生成并 `zcompile` 全部初始化脚本（`mise`、`zoxide`、`fzf`、`atuin` 纯 Zsh UUIDv7 补丁、`starship` 静态 `PROMPT2`）及 4 个 Zsh 插件；

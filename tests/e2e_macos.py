@@ -22,18 +22,17 @@ from pathlib import Path
 from e2e_common import (
     ZSH_ERROR_MARKERS,
     apply_passthrough_env,
-    assert_legacy_nix_migrated,
+    assert_home_prepared,
     chezmoi_base_prompt_rules,
     copy_repo_snapshot,
     extract_probe_path,
-    seed_legacy_nix_state,
+    seed_local_overrides,
     sudo_password_rule,
 )
 from pty_driver import PromptRule, PtyError, PtySession
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEST_SUDO_PASS = "macos-e2e-pass"
-HISTORY_MARKER = "legacy-history"
 
 
 def log(msg: str) -> None:
@@ -382,7 +381,7 @@ def main() -> int:
 
         copy_repo_snapshot(REPO_ROOT, repo_copy)
         setup_shims(shim_dir, fake_home, log_dir, fast_mise=fast_mise)
-        seed_legacy_nix_state(fake_home, sandbox / "legacy-nix-store", history_marker=HISTORY_MARKER)
+        seed_local_overrides(fake_home)
         env = build_sandbox_env(fake_home, shim_dir, real_mise=args.real_mise)
 
         # 1. Drive real `/bin/bash bootstrap.sh` (macOS Bash 3.2!) interactively via PTY.
@@ -406,8 +405,8 @@ def main() -> int:
 
         log("Interactive bootstrap.sh completed cleanly with all 6 prompts + TTY sudo verified.")
 
-        # 2. Verify generated chezmoi config, files, permissions, and legacy migration.
-        log("Step 2/6: Verifying rendered configs, permissions, and legacy Nix migration...")
+        # 2. Verify generated chezmoi config, files, permissions, and local overrides.
+        log("Step 2/6: Verifying rendered configs, permissions, and local overrides...")
         parsed = tomllib.loads((fake_home / ".config" / "chezmoi" / "chezmoi.toml").read_text(encoding="utf-8"))
         assert parsed.get("progress") is False, f"progress must be false in chezmoi.toml: {parsed}"
         data = parsed["data"]
@@ -418,7 +417,7 @@ def main() -> int:
         assert data["macos_defaults"] is True, data
         assert data["macos_brew"] is False, data
 
-        assert_legacy_nix_migrated(fake_home, history_marker=HISTORY_MARKER)
+        assert_home_prepared(fake_home)
 
         git_cfg = (fake_home / ".config" / "git" / "config").read_text(encoding="utf-8")
         assert "name = E2E Test User" in git_cfg and "gpgsign = true" in git_cfg, git_cfg

@@ -61,47 +61,22 @@ def copy_repo_snapshot(src_repo: Path, dst_repo: Path, *, include_gitignore: boo
     shutil.copytree(src_repo / "config", dst_repo / "config", symlinks=True, ignore=_ignore)
 
 
-def seed_legacy_nix_state(home: Path, legacy_store: Path, *, history_marker: str) -> None:
-    """Pre-seed legacy ~/.gitconfig, Nix config symlinks, and zsh-nix history (2dba582)."""
-    (home / ".gitconfig").write_text("[user]\n\tname = Legacy\n", encoding="utf-8")
-
-    legacy_zsh = legacy_store / "zsh"
-    legacy_zsh.mkdir(parents=True, exist_ok=True)
-    (legacy_zsh / "API_KEYS").write_text("export E2E_API_KEY_LOADED=1\n", encoding="utf-8")
-    (legacy_zsh / "local.zsh").write_text("export E2E_LOCAL_ZSH_LOADED=1\n", encoding="utf-8")
-    (legacy_zsh / "nvim-secrets.env").write_text("SECRET=preserved\n", encoding="utf-8")
-    (legacy_store / "tmux").mkdir(parents=True, exist_ok=True)
-    (legacy_store / "ssh").mkdir(parents=True, exist_ok=True)
-
-    cfg = home / ".config"
-    cfg.mkdir(parents=True, exist_ok=True)
-    for name in ("zsh", "tmux", "ssh"):
-        target = cfg / name
-        if target.is_symlink() or target.exists():
-            if target.is_dir() and not target.is_symlink():
-                shutil.rmtree(target)
-            else:
-                target.unlink()
-        target.symlink_to(legacy_store / name)
-
-    zsh_nix = cfg / "zsh-nix"
-    zsh_nix.mkdir(parents=True, exist_ok=True)
-    (zsh_nix / ".zsh_history").write_text(f": 1700000000:0;echo {history_marker}\n", encoding="utf-8")
-
-
-def assert_legacy_nix_migrated(home: Path, *, history_marker: str) -> None:
-    """Assert 10-migrate-legacy.sh removed ~/.gitconfig, replaced symlinks, and preserved secrets/history."""
-    assert not (home / ".gitconfig").exists(), "Legacy ~/.gitconfig should be removed"
+def seed_local_overrides(home: Path) -> None:
+    """Pre-seed a shadowing ~/.gitconfig and machine-local Zsh override files."""
+    (home / ".gitconfig").write_text("[user]\n\tname = Shadow\n", encoding="utf-8")
 
     zsh_dir = home / ".config" / "zsh"
-    assert zsh_dir.is_dir() and not zsh_dir.is_symlink(), "~/.config/zsh must be a real directory"
-    for name in ("API_KEYS", "local.zsh", "nvim-secrets.env", ".zsh_history"):
-        assert (zsh_dir / name).is_file(), f"Expected migrated/preserved file: {name}"
-    assert history_marker in (zsh_dir / ".zsh_history").read_text(encoding="utf-8")
+    zsh_dir.mkdir(parents=True, exist_ok=True)
+    (zsh_dir / "API_KEYS").write_text("export E2E_API_KEY_LOADED=1\n", encoding="utf-8")
+    (zsh_dir / "local.zsh").write_text("export E2E_LOCAL_ZSH_LOADED=1\n", encoding="utf-8")
 
-    for name in ("tmux", "ssh"):
-        d = home / ".config" / name
-        assert d.is_dir() and not d.is_symlink(), f"~/.config/{name} must be a real directory"
+
+def assert_home_prepared(home: Path) -> None:
+    """Assert 10-prepare-home.sh removed shadowing ~/.gitconfig and kept machine-local Zsh overrides."""
+    assert not (home / ".gitconfig").exists(), "Shadowing ~/.gitconfig should be removed"
+    zsh_dir = home / ".config" / "zsh"
+    for name in ("API_KEYS", "local.zsh"):
+        assert (zsh_dir / name).is_file(), f"Expected preserved machine-local file: {name}"
 
 
 def chezmoi_base_prompt_rules(
