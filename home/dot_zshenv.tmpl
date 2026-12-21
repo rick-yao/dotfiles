@@ -8,6 +8,7 @@ export XDG_STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 export ZDOTDIR="$XDG_CONFIG_HOME/zsh"
 {{- if eq .chezmoi.uid "0" }}
 export EDITOR="vim"
+# Must be exported (mise inspects cwd/parent configs before reading global config.toml [settings]).
 export MISE_IGNORED_CONFIG_PATHS="/home"
 {{- else }}
 export EDITOR="nvim"

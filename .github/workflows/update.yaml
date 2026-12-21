@@ -44,7 +44,7 @@ jobs:
           shellcheck -S warning bootstrap.sh
           bash -n tests/run-linux-docker.sh
           shellcheck -S warning tests/run-linux-docker.sh
-          python3 -m py_compile tests/pty_driver.py tests/e2e_macos.py tests/e2e_linux.py
+          python3 -m py_compile tests/*.py
           zsh -n config/zsh/custom.zsh
 
       - name: Validate chezmoi templates across all profiles

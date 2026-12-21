@@ -32,6 +32,10 @@ PROFILE="{{ .profile }}"
 ARCH="{{ .chezmoi.arch }}"
 FFMPEG_MODE="{{ .linux_ffmpeg }}"
 
+apt_install() {
+  $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"
+}
+
 install_jellyfin_ffmpeg_apt() {
   local distro_id codename
   # shellcheck disable=SC1091
@@ -64,9 +68,9 @@ EOF
 
   $SUDO apt-get update -qq
   if apt-cache show jellyfin-ffmpeg7 >/dev/null 2>&1; then
-    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jellyfin-ffmpeg7 vainfo
+    apt_install jellyfin-ffmpeg7 vainfo
   elif apt-cache show jellyfin-ffmpeg6 >/dev/null 2>&1; then
-    $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends jellyfin-ffmpeg6 vainfo
+    apt_install jellyfin-ffmpeg6 vainfo
   else
     echo "[dotfiles] Warning: jellyfin-ffmpeg package not found for ${distro_id}/${codename}."
   fi
@@ -92,7 +96,7 @@ if command -v apt-get >/dev/null 2>&1; then
 
   echo "[dotfiles] Installing native apt packages (${PROFILE})..."
   $SUDO apt-get update -qq
-  $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${pkgs[@]}"
+  apt_install "${pkgs[@]}"
 
   if [[ "$PROFILE" == "workstation" && "$FFMPEG_MODE" == "jellyfin" ]]; then
     echo "[dotfiles] Installing jellyfin-ffmpeg (latest FFmpeg + Intel VA-API/QSV)..."

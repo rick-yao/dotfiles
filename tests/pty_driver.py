@@ -40,7 +40,7 @@ class PtyError(AssertionError):
 
 @dataclass
 class PromptRule:
-    """Interactive prompt matching rule for PtySession.run_script."""
+    """Interactive prompt matching rule for PtySession.drive."""
 
     name: str
     pattern: Pattern[str]
@@ -330,14 +330,14 @@ class PtySession:
             self._closed = True
         if self.proc.poll() is None:
             for sig in (signal.SIGTERM, signal.SIGKILL):
-                try:
-                    os.killpg(self.proc.pid, sig)
-                except ProcessLookupError:
-                    pass
-                try:
-                    self.proc.send_signal(sig)
-                except ProcessLookupError:
-                    pass
+                for action in (
+                    lambda s=sig: os.killpg(self.proc.pid, s),
+                    lambda s=sig: self.proc.send_signal(s),
+                ):
+                    try:
+                        action()
+                    except OSError:
+                        pass
                 try:
                     self.proc.wait(timeout=3)
                     return

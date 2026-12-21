@@ -176,6 +176,8 @@ make deploy-router-dry
 | `make refresh-cache` | 手动重建并字节码编译 Zsh 启动缓存 |
 | `make gc` | 清理未使用的 `mise` 版本/缓存与 Homebrew 缓存/孤儿依赖 |
 | `make doctor` | 运行 `chezmoi doctor` 与 `mise doctor` 体检 |
+| `make test-macos` / `make test-macos-full` | macOS 沙盒交互式 PTY 端到端验证（默认快速模式 / `--real-mise` 全量安装模式） |
+| `make test-linux` | Linux Docker 容器交互式 PTY 端到端验证（支持 `SCENARIO=...` 单跑） |
 
 ## Zsh 启动性能优化
 
@@ -189,6 +191,7 @@ make deploy-router-dry
 
 ## 自动校验与更新 CI
 
-[.github/workflows/update.yaml](.github/workflows/update.yaml) 提供两项自动化保障：
-1. **全平台校验（`push` / `pull_request` / 定时任务前）**：在 CI 中使用 `chezmoi` 渲染 6 组目标组合（`mac-arm64`、`mac-amd64`、`linux-jellyfin`、`linux-conda`、`router-arm64`、`linux-root-router`），逐一校验 `mise.toml` / `cargo/config.toml` 的 TOML 合法性与所有渲染后 Bash 脚本的语法。
-2. **自动同步 Neovim 子模块**：每日 UTC 17:00（或由 `rick.nvim` 触发 `neovim-deps-updated` 事件）自动更新 `config/nvim` 子模块并推送至 `main`。
+[.github/workflows/update.yaml](.github/workflows/update.yaml) 提供三项自动化保障：
+1. **静态全平台校验（`validate`）**：在 CI 中使用 `chezmoi` 渲染 6 组目标组合（`mac-arm64`、`mac-amd64`、`linux-jellyfin`、`linux-conda`、`router-arm64`、`linux-root-router`），逐一校验 `mise.toml` / `cargo/config.toml` 的 TOML 合法性、Zsh 语法及所有脚本的 `shellcheck`。
+2. **真实交互式 PTY 端到端验证（`e2e-macos` + `e2e-linux`）**：在每次 `push` / `pull_request` / 手动触发时，使用纯 Python `pty` + `termios` 驱动器分别在 `macos-latest` 与 3 个并行 Linux Docker 容器（`ubuntu:24.04` workstation+jellyfin、`debian:12` router、`ubuntu:24.04` non-interactive-skip）中完整执行交互式 `./bootstrap.sh`、真实密码 `sudo`、全量 `mise install`、`root` 快照隔离、二次 `chezmoi diff` 零漂移与交互式 `zsh -i` 验证。
+3. **自动同步 Neovim 子模块**：每日 UTC 17:00（或由 `rick.nvim` 触发 `neovim-deps-updated` 事件）自动更新 `config/nvim` 子模块并推送至 `main`。

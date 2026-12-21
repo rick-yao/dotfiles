@@ -17,16 +17,26 @@ import shutil
 import stat
 import subprocess
 import sys
-import tempfile
-import textwrap
 import time
 import tomllib
 from pathlib import Path
 
+from e2e_common import (
+    ZSH_ERROR_MARKERS,
+    apply_passthrough_env,
+    assert_legacy_nix_migrated,
+    chezmoi_base_prompt_rules,
+    copy_repo_snapshot,
+    extract_probe_path,
+    seed_legacy_nix_state,
+    sudo_password_rule,
+)
 from pty_driver import PromptRule, PtyError, PtySession
 
 TEST_USER = "tester"
 TEST_PASS = "linux-e2e-pass"
+SUDO_PROMPT_RE = rf"\[sudo\] password for {TEST_USER}:\s*"
+HISTORY_MARKER = "migrated-linux-history"
 
 
 def log(msg: str) -> None:
@@ -62,20 +72,8 @@ def setup_test_user() -> pwd.struct_passwd:
 
 def prepare_repo_for_user(src_repo: Path, dst_repo: Path, pw: pwd.struct_passwd) -> Path:
     """Copy repo into /home/tester/dotfiles with a local bare git origin and untracked secrets."""
-    if dst_repo.exists():
-        shutil.rmtree(dst_repo)
-    dst_repo.mkdir(parents=True)
+    copy_repo_snapshot(src_repo, dst_repo, include_gitignore=True)
 
-    def _ignore(_directory: str, names: list[str]) -> set[str]:
-        return {n for n in names if n in {".git", ".DS_Store", "__pycache__"}}
-
-    for rel in (".chezmoiroot", ".gitignore", "bootstrap.sh", "Makefile"):
-        if (src_repo / rel).exists():
-            shutil.copy2(src_repo / rel, dst_repo / rel)
-    shutil.copytree(src_repo / "home", dst_repo / "home", symlinks=True, ignore=_ignore)
-    shutil.copytree(src_repo / "config", dst_repo / "config", symlinks=True, ignore=_ignore)
-
-    # Set up a real local git repository + local bare origin so `make update` can run `git pull --rebase`.
     bare_origin = Path("/tmp/dotfiles-origin.git")
     if bare_origin.exists():
         shutil.rmtree(bare_origin)
@@ -104,60 +102,19 @@ def prepare_repo_for_user(src_repo: Path, dst_repo: Path, pw: pwd.struct_passwd)
     return bare_origin
 
 
-def seed_legacy_nix_state(user_home: Path, pw: pwd.struct_passwd) -> None:
-    """Pre-seed legacy Nix symlinks, ~/.gitconfig, and ~/.config/zsh-nix/.zsh_history (2dba582)."""
-    (user_home / ".gitconfig").write_text("[user]\n\tname = Legacy\n", encoding="utf-8")
-    legacy_store = user_home / ".legacy-nix-store"
-    legacy_zsh = legacy_store / "zsh"
-    legacy_zsh.mkdir(parents=True, exist_ok=True)
-    (legacy_zsh / "API_KEYS").write_text("export E2E_API_KEY_LOADED=1\n", encoding="utf-8")
-    (legacy_zsh / "local.zsh").write_text("export E2E_LOCAL_ZSH_LOADED=1\n", encoding="utf-8")
-    (legacy_zsh / "nvim-secrets.env").write_text("SECRET=preserved\n", encoding="utf-8")
-    (legacy_store / "tmux").mkdir(parents=True, exist_ok=True)
-    (legacy_store / "ssh").mkdir(parents=True, exist_ok=True)
-
-    cfg = user_home / ".config"
-    cfg.mkdir(parents=True, exist_ok=True)
-    for name in ("zsh", "tmux", "ssh"):
-        target = cfg / name
-        if target.is_symlink() or target.exists():
-            if target.is_dir() and not target.is_symlink():
-                shutil.rmtree(target)
-            else:
-                target.unlink()
-        target.symlink_to(legacy_store / name)
-
-    zsh_nix = cfg / "zsh-nix"
-    zsh_nix.mkdir(parents=True, exist_ok=True)
-    (zsh_nix / ".zsh_history").write_text(": 1700000000:0;echo migrated-linux-history\n", encoding="utf-8")
-    run(["chown", "-R", f"{pw.pw_uid}:{pw.pw_gid}", str(user_home)])
-
-
 def user_env(pw: pwd.struct_passwd, *, extra: dict[str, str] | None = None) -> dict[str, str]:
     home = pw.pw_dir
-    env = {
-        "HOME": home,
-        "USER": pw.pw_name,
-        "LOGNAME": pw.pw_name,
-        "SHELL": "/bin/bash",
-        "TERM": "xterm-256color",
-        "LANG": "C.UTF-8",
-        "PATH": f"{home}/.local/bin:{home}/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-    }
-    for key in (
-        "GITHUB_TOKEN",
-        "MISE_GITHUB_TOKEN",
-        "http_proxy",
-        "https_proxy",
-        "all_proxy",
-        "no_proxy",
-        "HTTP_PROXY",
-        "HTTPS_PROXY",
-        "ALL_PROXY",
-        "NO_PROXY",
-    ):
-        if os.environ.get(key):
-            env[key] = os.environ[key]
+    env = apply_passthrough_env(
+        {
+            "HOME": home,
+            "USER": pw.pw_name,
+            "LOGNAME": pw.pw_name,
+            "SHELL": "/bin/bash",
+            "TERM": "xterm-256color",
+            "LANG": "C.UTF-8",
+            "PATH": f"{home}/.local/bin:{home}/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        }
+    )
     if extra:
         env.update(extra)
     return env
@@ -170,9 +127,11 @@ def run_as_user(
     cwd: str,
     env: dict[str, str],
     timeout: int = 120,
-    stdin_devnull: bool = True,
+    detach_tty: bool = False,
 ) -> subprocess.CompletedProcess[str]:
     def _drop_privs() -> None:
+        if detach_tty:
+            os.setsid()
         os.initgroups(pw.pw_name, pw.pw_gid)
         os.setgid(pw.pw_gid)
         os.setuid(pw.pw_uid)
@@ -181,12 +140,21 @@ def run_as_user(
         cmd,
         cwd=cwd,
         env=env,
-        stdin=subprocess.DEVNULL if stdin_devnull else None,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
         timeout=timeout,
         preexec_fn=_drop_privs,
     )
+
+
+def assert_chezmoi_idempotent(pw: pwd.struct_passwd, cwd: str, env: dict[str, str]) -> None:
+    """Assert second-run `chezmoi diff` is empty (catches .zwc drift 76faf69) and apply succeeds."""
+    diff_res = run_as_user(pw, ["chezmoi", "diff"], cwd=cwd, env=env, timeout=60)
+    assert diff_res.returncode == 0, diff_res.stderr
+    assert diff_res.stdout.strip() == "", f"Expected empty `{pw.pw_name}` chezmoi diff, got:\n{diff_res.stdout}"
+    apply_res = run_as_user(pw, ["chezmoi", "apply", "--progress=false"], cwd=cwd, env=env, timeout=120)
+    assert apply_res.returncode == 0, apply_res.stderr
 
 
 def inject_hostile_etc_zshrc() -> None:
@@ -234,15 +202,15 @@ def verify_zsh_for_account(
     expect_vim_alias_nvim: bool,
     expect_migrated_env: bool = False,
 ) -> None:
-    """Verify both non-ZLE `zsh -i -c` and real PTY `zsh -i` for a Linux user or root."""
+    """Verify both headless non-TTY `zsh -i -c` and real PTY `zsh -i` for a Linux user or root."""
     label = pw.pw_name
     env = user_env(pw, extra={"SHELL": "/usr/bin/zsh"})
-    log(f"Verifying non-ZLE `zsh -i -c` for {label}...")
+    log(f"Verifying headless non-TTY `zsh -i -c` for {label}...")
     probe = (
         'print -r -- "EDITOR=$EDITOR|LIBVA=${LIBVA_DRIVER_NAME:-}|API=${E2E_API_KEY_LOADED:-}|'
         'LOCAL=${E2E_LOCAL_ZSH_LOADED:-}|VIM_ALIAS=$(alias vim 2>/dev/null || echo none)|PATH=$PATH"'
     )
-    res = run_as_user(pw, ["zsh", "-i", "-c", probe], cwd=pw.pw_dir, env=env, timeout=30)
+    res = run_as_user(pw, ["zsh", "-i", "-c", probe], cwd=pw.pw_dir, env=env, timeout=30, detach_tty=True)
     assert res.returncode == 0, f"{label} zsh -i -c failed (rc={res.returncode}):\nstderr={res.stderr}\nstdout={res.stdout}"
     assert res.stderr.strip() == "", f"Unexpected stderr from {label} zsh -i -c:\n{res.stderr}"
     assert "Welcome, Human." in res.stdout, f"{label} custom.zsh banner missing:\n{res.stdout}"
@@ -256,8 +224,7 @@ def verify_zsh_for_account(
     else:
         assert "VIM_ALIAS=none|" in res.stdout, f"{label} should NOT alias vim=nvim:\n{res.stdout}"
 
-    path_line = [line for line in res.stdout.splitlines() if "PATH=" in line][-1]
-    path_val = path_line.split("PATH=", 1)[1]
+    path_val = extract_probe_path(res.stdout)
     assert path_val.startswith(expected_path_prefix), (
         f"{label} PATH must start with {expected_path_prefix!r} (even after /etc/zsh/zshrc!), got: {path_val}"
     )
@@ -288,7 +255,7 @@ def verify_zsh_for_account(
         sess.sendline("exit")
         rc = sess.drive([], timeout=15, check_final_tty=True)
         assert rc == 0, f"{label} interactive zsh exited with rc={rc}\n{sess.clean_transcript}"
-        for bad in ("command not found", "no such widget", "can only be called from widget", "parse error"):
+        for bad in ZSH_ERROR_MARKERS:
             assert bad not in sess.clean_transcript, f"{label} interactive zsh error '{bad}':\n{sess.clean_transcript}"
 
 
@@ -305,7 +272,6 @@ def verify_root_account(repo_dir: Path) -> None:
 
     assert_root_snapshot_security()
 
-    # Regression fbafd87: root's mise config must ignore /home and not pick up tester's mise configs.
     root_mise_cfg = Path("/root/.config/mise/config.toml").read_text(encoding="utf-8")
     assert 'ignored_config_paths = ["/home"]' in root_mise_cfg, root_mise_cfg
     assert "neovim" not in root_mise_cfg, "root mise config must skip neovim (f1ba43f)"
@@ -324,12 +290,7 @@ def verify_root_account(repo_dir: Path) -> None:
     finally:
         marker_mise.unlink(missing_ok=True)
 
-    # Second-run idempotency for root (catches .zwc drift 76faf69).
-    diff_res = run_as_user(root_pw, ["chezmoi", "diff"], cwd="/root", env=root_env, timeout=60)
-    assert diff_res.returncode == 0, diff_res.stderr
-    assert diff_res.stdout.strip() == "", f"Expected empty root `chezmoi diff`, got:\n{diff_res.stdout}"
-    apply_res = run_as_user(root_pw, ["chezmoi", "apply", "--progress=false"], cwd="/root", env=root_env, timeout=120)
-    assert apply_res.returncode == 0, apply_res.stderr
+    assert_chezmoi_idempotent(root_pw, "/root", root_env)
 
     verify_zsh_for_account(
         root_pw,
@@ -340,45 +301,53 @@ def verify_root_account(repo_dir: Path) -> None:
     )
 
 
+def drive_pty_command(
+    pw: pwd.struct_passwd,
+    cmd: list[str],
+    *,
+    cwd: Path,
+    env: dict[str, str],
+    rules: list[PromptRule],
+    timeout: float,
+) -> str:
+    """Run a command inside a real PTY owned by `pw`, assert rc == 0, and return clean transcript."""
+    with PtySession(
+        cmd,
+        cwd=str(cwd),
+        env=env,
+        uid=pw.pw_uid,
+        gid=pw.pw_gid,
+        username=pw.pw_name,
+    ) as sess:
+        rc = sess.drive(rules, timeout=timeout)
+        if rc != 0:
+            raise PtyError(f"{cmd} exited with rc={rc}\n{sess.clean_transcript[-8000:]}")
+        return sess.clean_transcript
+
+
 def run_workstation_jellyfin(src_repo: Path) -> None:
     log("=== Scenario: workstation-jellyfin (Ubuntu interactive PTY + password sudo + root router) ===")
     pw = setup_test_user()
     user_home = Path(pw.pw_dir)
     repo_dir = user_home / "dotfiles"
     prepare_repo_for_user(src_repo, repo_dir, pw)
-    seed_legacy_nix_state(user_home, pw)
+    seed_legacy_nix_state(user_home, user_home / ".legacy-nix-store", history_marker=HISTORY_MARKER)
+    run(["chown", "-R", f"{pw.pw_uid}:{pw.pw_gid}", str(user_home)])
     env = user_env(pw)
 
     log("Step 1/5: Driving interactive `./bootstrap.sh` as tester in real PTY...")
     rules = [
-        PromptRule.compile("profile", r"Select machine profile\?[^\n]*\n>\s*", "w"),
-        PromptRule.compile("use_mirrors", r"Use China mirrors[^\n]*\?[^\n]*\n>\s*", "n"),
-        PromptRule.compile("git_name", r"Git user\.name\?[^\n]*\n>\s*", "Linux E2E\r"),
-        PromptRule.compile("git_email", r"Git user\.email\?[^\n]*\n>\s*", "linux-e2e@example.com\r"),
+        *chezmoi_base_prompt_rules(
+            profile_key="w",
+            mirrors_key="n",
+            git_name="Linux E2E",
+            git_email="linux-e2e@example.com",
+        ),
         PromptRule.compile("linux_ffmpeg", r"Linux FFmpeg provider\?[^\n]*\n>\s*", "j"),
         PromptRule.compile("linux_root_router", r"Also install router profile for root[^\n]*\?[^\n]*\n>\s*", "y"),
-        PromptRule.compile(
-            "sudo_password",
-            r"\[sudo\] password for tester:\s*",
-            TEST_PASS + "\r",
-            max_matches=6,
-            required=True,
-            check_cooked=True,
-            allow_noecho=True,
-        ),
+        sudo_password_rule(SUDO_PROMPT_RE, TEST_PASS, max_matches=6),
     ]
-
-    with PtySession(
-        ["bash", str(repo_dir / "bootstrap.sh")],
-        cwd=str(repo_dir),
-        env=env,
-        uid=pw.pw_uid,
-        gid=pw.pw_gid,
-        username=pw.pw_name,
-    ) as sess:
-        rc = sess.drive(rules, timeout=900)
-        if rc != 0:
-            raise PtyError(f"bootstrap.sh exited with rc={rc}\n{sess.clean_transcript[-8000:]}")
+    drive_pty_command(pw, ["bash", str(repo_dir / "bootstrap.sh")], cwd=repo_dir, env=env, rules=rules, timeout=900)
 
     log("Step 2/5: Verifying tester config, legacy migration, jellyfin-ffmpeg, and idempotency...")
     parsed = tomllib.loads((user_home / ".config" / "chezmoi" / "chezmoi.toml").read_text(encoding="utf-8"))
@@ -389,12 +358,7 @@ def run_workstation_jellyfin(src_repo: Path) -> None:
     assert data["linux_ffmpeg"] == "jellyfin", data
     assert data["linux_root_router"] is True, data
 
-    assert not (user_home / ".gitconfig").exists()
-    zsh_dir = user_home / ".config" / "zsh"
-    assert zsh_dir.is_dir() and not zsh_dir.is_symlink()
-    for f in ("API_KEYS", "local.zsh", "nvim-secrets.env", ".zsh_history"):
-        assert (zsh_dir / f).is_file(), f"Missing migrated/preserved {f}"
-    assert "migrated-linux-history" in (zsh_dir / ".zsh_history").read_text(encoding="utf-8")
+    assert_legacy_nix_migrated(user_home, history_marker=HISTORY_MARKER)
 
     # Verify real apt packages: jellyfin-ffmpeg7 + vainfo + vim + zsh (7c67edc, 2c308ed).
     ff_res = run(["/usr/lib/jellyfin-ffmpeg/ffmpeg", "-version"], capture_output=True)
@@ -403,12 +367,7 @@ def run_workstation_jellyfin(src_repo: Path) -> None:
     assert shutil.which("vim"), "vim must be installed in base Linux packages"
     assert shutil.which("zsh"), "zsh must be installed in base Linux packages"
 
-    # Second-run idempotency for tester (catches .zwc drift 76faf69).
-    diff_res = run_as_user(pw, ["chezmoi", "diff"], cwd=str(user_home), env=env, timeout=60)
-    assert diff_res.returncode == 0, diff_res.stderr
-    assert diff_res.stdout.strip() == "", f"Expected empty tester `chezmoi diff`, got:\n{diff_res.stdout}"
-    apply_res = run_as_user(pw, ["chezmoi", "apply", "--progress=false"], cwd=str(user_home), env=env, timeout=120)
-    assert apply_res.returncode == 0, apply_res.stderr
+    assert_chezmoi_idempotent(pw, str(user_home), env)
 
     log("Step 3/5: Verifying Zsh runtime for tester (with PATH-clobbering /etc/zsh/zshrc)...")
     inject_hostile_etc_zshrc()
@@ -426,27 +385,14 @@ def run_workstation_jellyfin(src_repo: Path) -> None:
 
     log("Step 5/5: Verifying `make rerun-linux-scripts` (PTY sudo) and `make update` single root sync (130ec93)...")
     run_as_user(pw, ["sudo", "-k"], cwd=str(repo_dir), env=env, timeout=15)
-    with PtySession(
+    drive_pty_command(
+        pw,
         ["make", "rerun-linux-scripts"],
-        cwd=str(repo_dir),
+        cwd=repo_dir,
         env=env,
-        uid=pw.pw_uid,
-        gid=pw.pw_gid,
-        username=pw.pw_name,
-    ) as sess:
-        rerun_rules = [
-            PromptRule.compile(
-                "sudo_password",
-                r"\[sudo\] password for tester:\s*",
-                TEST_PASS + "\r",
-                max_matches=4,
-                required=True,
-                check_cooked=True,
-                allow_noecho=True,
-            ),
-        ]
-        rc = sess.drive(rerun_rules, timeout=300)
-        assert rc == 0, f"make rerun-linux-scripts failed (rc={rc}):\n{sess.clean_transcript[-4000:]}"
+        rules=[sudo_password_rule(SUDO_PROMPT_RE, TEST_PASS, max_matches=4)],
+        timeout=300,
+    )
 
     # Clear 50-linux-root-router.sh entryState before `make update` so it WOULD run
     # inside `chezmoi apply` if DOTFILES_SKIP_ROOT_ROUTER=1 were missing (proves 130ec93).
@@ -464,32 +410,18 @@ def run_workstation_jellyfin(src_repo: Path) -> None:
         timeout=30,
     )
     run_as_user(pw, ["sudo", "-k"], cwd=str(repo_dir), env=env, timeout=15)
-    with PtySession(
+    transcript = drive_pty_command(
+        pw,
         ["make", "update"],
-        cwd=str(repo_dir),
+        cwd=repo_dir,
         env=env,
-        uid=pw.pw_uid,
-        gid=pw.pw_gid,
-        username=pw.pw_name,
-    ) as sess:
-        update_rules = [
-            PromptRule.compile(
-                "sudo_password",
-                r"\[sudo\] password for tester:\s*",
-                TEST_PASS + "\r",
-                max_matches=6,
-                required=True,
-                check_cooked=True,
-                allow_noecho=True,
-            ),
-        ]
-        rc = sess.drive(update_rules, timeout=600)
-        assert rc == 0, f"make update failed (rc={rc}):\n{sess.clean_transcript[-4000:]}"
-        root_stage_count = sess.clean_transcript.count("Staging root-owned snapshot")
-        assert root_stage_count == 1, (
-            f"make update should stage root snapshot exactly once (130ec93), saw {root_stage_count}:\n"
-            f"{sess.clean_transcript[-4000:]}"
-        )
+        rules=[sudo_password_rule(SUDO_PROMPT_RE, TEST_PASS, max_matches=6)],
+        timeout=600,
+    )
+    root_stage_count = transcript.count("Staging root-owned snapshot")
+    assert root_stage_count == 1, (
+        f"make update should stage root snapshot exactly once (130ec93), saw {root_stage_count}:\n{transcript[-4000:]}"
+    )
 
     log("SCENARIO workstation-jellyfin PASSED!")
 
@@ -503,33 +435,16 @@ def run_router_debian(src_repo: Path) -> None:
     env = user_env(pw)
 
     rules = [
-        PromptRule.compile("profile", r"Select machine profile\?[^\n]*\n>\s*", "r"),
-        PromptRule.compile("use_mirrors", r"Use China mirrors[^\n]*\?[^\n]*\n>\s*", "n"),
-        PromptRule.compile("git_name", r"Git user\.name\?[^\n]*\n>\s*", "Router E2E\r"),
-        PromptRule.compile("git_email", r"Git user\.email\?[^\n]*\n>\s*", "router@example.com\r"),
-        PromptRule.compile("linux_root_router", r"Also install router profile for root[^\n]*\?[^\n]*\n>\s*", "y"),
-        PromptRule.compile(
-            "sudo_password",
-            r"\[sudo\] password for tester:\s*",
-            TEST_PASS + "\r",
-            max_matches=6,
-            required=True,
-            check_cooked=True,
-            allow_noecho=True,
+        *chezmoi_base_prompt_rules(
+            profile_key="r",
+            mirrors_key="n",
+            git_name="Router E2E",
+            git_email="router@example.com",
         ),
+        PromptRule.compile("linux_root_router", r"Also install router profile for root[^\n]*\?[^\n]*\n>\s*", "y"),
+        sudo_password_rule(SUDO_PROMPT_RE, TEST_PASS, max_matches=6),
     ]
-
-    with PtySession(
-        ["bash", str(repo_dir / "bootstrap.sh")],
-        cwd=str(repo_dir),
-        env=env,
-        uid=pw.pw_uid,
-        gid=pw.pw_gid,
-        username=pw.pw_name,
-    ) as sess:
-        rc = sess.drive(rules, timeout=600)
-        if rc != 0:
-            raise PtyError(f"router bootstrap.sh exited with rc={rc}\n{sess.clean_transcript[-8000:]}")
+    drive_pty_command(pw, ["bash", str(repo_dir / "bootstrap.sh")], cwd=repo_dir, env=env, rules=rules, timeout=600)
 
     parsed = tomllib.loads((user_home / ".config" / "chezmoi" / "chezmoi.toml").read_text(encoding="utf-8"))
     assert parsed["data"]["profile"] == "router", parsed
@@ -539,8 +454,7 @@ def run_router_debian(src_repo: Path) -> None:
     zshenv = (user_home / ".zshenv").read_text(encoding="utf-8")
     assert "PNPM_HOME" not in zshenv and ".cargo/bin" not in zshenv, "router PATH should stay trimmed (3f77feb)"
 
-    diff_res = run_as_user(pw, ["chezmoi", "diff"], cwd=str(user_home), env=env, timeout=60)
-    assert diff_res.returncode == 0 and diff_res.stdout.strip() == "", diff_res.stdout + diff_res.stderr
+    assert_chezmoi_idempotent(pw, str(user_home), env)
 
     inject_hostile_etc_zshrc()
     verify_zsh_for_account(

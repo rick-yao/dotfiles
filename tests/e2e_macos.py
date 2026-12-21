@@ -19,10 +19,21 @@ import time
 import tomllib
 from pathlib import Path
 
+from e2e_common import (
+    ZSH_ERROR_MARKERS,
+    apply_passthrough_env,
+    assert_legacy_nix_migrated,
+    chezmoi_base_prompt_rules,
+    copy_repo_snapshot,
+    extract_probe_path,
+    seed_legacy_nix_state,
+    sudo_password_rule,
+)
 from pty_driver import PromptRule, PtyError, PtySession
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TEST_SUDO_PASS = "macos-e2e-pass"
+HISTORY_MARKER = "legacy-history"
 
 
 def log(msg: str) -> None:
@@ -32,21 +43,6 @@ def log(msg: str) -> None:
 def write_executable(path: Path, content: str) -> None:
     path.write_text(textwrap.dedent(content).lstrip(), encoding="utf-8")
     path.chmod(0o755)
-
-
-def copy_repo_snapshot(dst: Path) -> None:
-    """Create a clean working-tree copy of the repo (no .git mutations)."""
-    dst.mkdir(parents=True, exist_ok=True)
-    for rel in (".chezmoiroot", "bootstrap.sh", "Makefile"):
-        src_file = REPO_ROOT / rel
-        if src_file.exists():
-            shutil.copy2(src_file, dst / rel)
-
-    def _ignore(_directory: str, names: list[str]) -> set[str]:
-        return {n for n in names if n in {".git", ".DS_Store"}}
-
-    shutil.copytree(REPO_ROOT / "home", dst / "home", symlinks=True, ignore=_ignore)
-    shutil.copytree(REPO_ROOT / "config", dst / "config", symlinks=True, ignore=_ignore)
 
 
 def setup_shims(
@@ -67,7 +63,7 @@ def setup_shims(
     mise_log = log_dir / "mise.log"
 
     # Shim `defaults`: records writes, tracks loginwindow keys so configure_loginwindow
-    # genuinely triggers sudo on first run and skips on subsequent runs.
+    # genuinely triggers sudo on first run and skips on subsequent runs (regression 4ebf6d9).
     write_executable(
         shim_dir / "defaults",
         f"""\
@@ -203,30 +199,6 @@ def setup_shims(
         (local_bin / "mise").symlink_to(host_mise)
 
 
-def seed_legacy_nix_state(fake_home: Path, sandbox: Path) -> None:
-    """Pre-populate legacy Nix symlinks & ~/.gitconfig to test 10-migrate-legacy.sh."""
-    (fake_home / ".gitconfig").write_text("[user]\n\tname = Legacy\n", encoding="utf-8")
-
-    legacy_store = sandbox / "legacy-nix-store"
-    legacy_zsh = legacy_store / "zsh"
-    legacy_zsh.mkdir(parents=True)
-    (legacy_zsh / "API_KEYS").write_text("export E2E_API_KEY_LOADED=1\n", encoding="utf-8")
-    (legacy_zsh / "local.zsh").write_text("export E2E_LOCAL_ZSH_LOADED=1\n", encoding="utf-8")
-    (legacy_zsh / "nvim-secrets.env").write_text("SECRET=ok\n", encoding="utf-8")
-    (legacy_store / "tmux").mkdir(parents=True)
-    (legacy_store / "ssh").mkdir(parents=True)
-
-    cfg = fake_home / ".config"
-    cfg.mkdir(parents=True, exist_ok=True)
-    (cfg / "zsh").symlink_to(legacy_zsh)
-    (cfg / "tmux").symlink_to(legacy_store / "tmux")
-    (cfg / "ssh").symlink_to(legacy_store / "ssh")
-
-    legacy_hist_dir = cfg / "zsh-nix"
-    legacy_hist_dir.mkdir(parents=True)
-    (legacy_hist_dir / ".zsh_history").write_text(": 1700000000:0;echo legacy-history\n", encoding="utf-8")
-
-
 def build_sandbox_env(fake_home: Path, shim_dir: Path, real_mise: bool) -> dict[str, str]:
     """Build clean environment isolated to fake_home, stripping any DOTFILES_* overrides."""
     base_path_parts = [
@@ -240,34 +212,21 @@ def build_sandbox_env(fake_home: Path, shim_dir: Path, real_mise: bool) -> dict[
         "/usr/sbin",
         "/sbin",
     ]
-    env = {
-        "HOME": str(fake_home),
-        "USER": os.environ.get("USER", "tester"),
-        "LOGNAME": os.environ.get("LOGNAME", "tester"),
-        "SHELL": "/bin/zsh",
-        "TERM": "xterm-256color",
-        "LANG": "en_US.UTF-8",
-        "PATH": ":".join(base_path_parts),
-        "XDG_CONFIG_HOME": str(fake_home / ".config"),
-        "XDG_DATA_HOME": str(fake_home / ".local" / "share"),
-        "XDG_CACHE_HOME": str(fake_home / ".cache"),
-        "XDG_STATE_HOME": str(fake_home / ".local" / "state"),
-    }
-    # Pass through GitHub token & proxies if set (prevents GitHub API rate limiting in CI).
-    for key in (
-        "GITHUB_TOKEN",
-        "MISE_GITHUB_TOKEN",
-        "http_proxy",
-        "https_proxy",
-        "all_proxy",
-        "no_proxy",
-        "HTTP_PROXY",
-        "HTTPS_PROXY",
-        "ALL_PROXY",
-        "NO_PROXY",
-    ):
-        if os.environ.get(key):
-            env[key] = os.environ[key]
+    env = apply_passthrough_env(
+        {
+            "HOME": str(fake_home),
+            "USER": os.environ.get("USER", "tester"),
+            "LOGNAME": os.environ.get("LOGNAME", "tester"),
+            "SHELL": "/bin/zsh",
+            "TERM": "xterm-256color",
+            "LANG": "en_US.UTF-8",
+            "PATH": ":".join(base_path_parts),
+            "XDG_CONFIG_HOME": str(fake_home / ".config"),
+            "XDG_DATA_HOME": str(fake_home / ".local" / "share"),
+            "XDG_CACHE_HOME": str(fake_home / ".cache"),
+            "XDG_STATE_HOME": str(fake_home / ".local" / "state"),
+        }
+    )
     if real_mise:
         env.setdefault("MISE_YES", "1")
     return env
@@ -277,17 +236,18 @@ def verify_brewfile(repo_copy: Path, fake_home: Path, env: dict[str, str]) -> No
     """Validate Brewfile.tmpl syntax and 20-brew-bundle.sh.tmpl script logic safely."""
     log("Validating Brewfile.tmpl and 20-brew-bundle.sh.tmpl...")
     cfg = fake_home / ".config" / "chezmoi" / "chezmoi.toml"
+    tmpl_cmd = [
+        "chezmoi",
+        "execute-template",
+        "--config",
+        str(cfg),
+        "--source",
+        str(repo_copy),
+        "--override-data",
+        '{"macos_brew":true}',
+    ]
     brewfile = subprocess.check_output(
-        [
-            "chezmoi",
-            "execute-template",
-            "--config",
-            str(cfg),
-            "--source",
-            str(repo_copy),
-            "--override-data",
-            '{"macos_brew":true}',
-        ],
+        tmpl_cmd,
         input=(repo_copy / "home" / "dot_config" / "Brewfile.tmpl").read_text(encoding="utf-8"),
         text=True,
         env=env,
@@ -295,7 +255,6 @@ def verify_brewfile(repo_copy: Path, fake_home: Path, env: dict[str, str]) -> No
     assert 'brew "gnu-sed"' in brewfile, "Expected gnu-sed in rendered Brewfile"
     assert 'cask "ghostty"' in brewfile, "Expected ghostty cask in rendered Brewfile"
 
-    # Evaluate Brewfile DSL using macOS system ruby with stubbed tap/brew/cask methods.
     if shutil.which("ruby"):
         dsl_check = textwrap.dedent(
             """\
@@ -312,16 +271,7 @@ def verify_brewfile(repo_copy: Path, fake_home: Path, env: dict[str, str]) -> No
         log(out.strip())
 
     brew_script = subprocess.check_output(
-        [
-            "chezmoi",
-            "execute-template",
-            "--config",
-            str(cfg),
-            "--source",
-            str(repo_copy),
-            "--override-data",
-            '{"macos_brew":true}',
-        ],
+        tmpl_cmd,
         input=(repo_copy / "home" / ".chezmoiscripts" / "run_onchange_after_20-brew-bundle.sh.tmpl").read_text(
             encoding="utf-8"
         ),
@@ -334,8 +284,8 @@ def verify_brewfile(repo_copy: Path, fake_home: Path, env: dict[str, str]) -> No
 
 
 def verify_zsh_runtime(repo_copy: Path, fake_home: Path, env: dict[str, str]) -> None:
-    """Verify both non-ZLE `zsh -i -c` and real interactive PTY `zsh -i` (ZLE enabled)."""
-    log("Verifying non-ZLE interactive Zsh (`zsh -i -c`)...")
+    """Verify both headless non-TTY `zsh -i -c` and real interactive PTY `zsh -i`."""
+    log("Verifying headless non-TTY `zsh -i -c`...")
     res = subprocess.run(
         [
             "/bin/zsh",
@@ -356,8 +306,8 @@ def verify_zsh_runtime(repo_copy: Path, fake_home: Path, env: dict[str, str]) ->
     assert "EDITOR=nvim" in res.stdout, f"EDITOR mismatch:\n{res.stdout}"
     assert f"ZDOTDIR={fake_home}/.config/zsh" in res.stdout, f"ZDOTDIR mismatch:\n{res.stdout}"
     assert "API=1|LOCAL=1" in res.stdout, f"Migrated API_KEYS/local.zsh not loaded:\n{res.stdout}"
-    path_line = [line for line in res.stdout.splitlines() if "PATH=" in line][-1]
-    path_val = path_line.split("PATH=", 1)[1]
+
+    path_val = extract_probe_path(res.stdout)
     assert path_val.startswith(f"{fake_home}/.local/bin:{fake_home}/.local/share/mise/shims:"), (
         f"~/.local/bin and mise/shims must be first in PATH, got: {path_val}"
     )
@@ -365,21 +315,13 @@ def verify_zsh_runtime(repo_copy: Path, fake_home: Path, env: dict[str, str]) ->
     log("Verifying real interactive PTY Zsh (ZLE + plugins + prompt)...")
     with PtySession(["/bin/zsh", "-i"], cwd=str(fake_home), env=env) as sess:
         sess.expect(r"Welcome, Human\.", timeout=20)
-        # Allow prompt to finish rendering before issuing commands.
         time.sleep(0.4)
         sess.sendline('print -r -- "__E2E_ZLE__=$options[zle]|$(alias vim 2>/dev/null || echo noalias)"')
         sess.expect(r"__E2E_ZLE__=on\|", timeout=15)
         sess.sendline("exit")
         rc = sess.drive([], timeout=15, check_final_tty=True)
         assert rc == 0, f"Interactive Zsh exited with rc={rc}\n{sess.clean_transcript}"
-        bad_markers = (
-            "command not found",
-            "no such widget",
-            "can only be called from widget",
-            "parse error",
-            "zsh: insecure directories",
-        )
-        for marker in bad_markers:
+        for marker in (*ZSH_ERROR_MARKERS, "zsh: insecure directories"):
             assert marker not in sess.clean_transcript, (
                 f"Detected Zsh error '{marker}' in interactive PTY session:\n{sess.clean_transcript}"
             )
@@ -392,10 +334,19 @@ def verify_zsh_runtime(repo_copy: Path, fake_home: Path, env: dict[str, str]) ->
         old_mtime = starship_cache.stat().st_mtime
         future = time.time() + 10
         os.utime(starship_src, (future, future))
-        # Set cache mtime slightly in the past so comparison is deterministic even on coarse FS.
         os.utime(starship_cache, (old_mtime - 5, old_mtime - 5))
         before = starship_cache.stat().st_mtime
-        subprocess.run(["/bin/zsh", "-i", "-c", "exit"], env=env, check=True, timeout=30)
+        refresh = subprocess.run(
+            ["/bin/zsh", "-i", "-c", "exit"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            env=env,
+            check=True,
+            timeout=30,
+            start_new_session=True,
+        )
+        assert refresh.stderr.strip() == "", f"Unexpected stderr during starship cache refresh:\n{refresh.stderr}"
         after = starship_cache.stat().st_mtime
         assert after > before, (
             f"starship.zsh cache was not refreshed after updating symlink target (before={before}, after={after})"
@@ -408,13 +359,12 @@ def main() -> int:
     mode.add_argument(
         "--fast-mise",
         action="store_true",
-        default=True,
-        help="Shim heavy mise install/prune/reshim using host binaries (default, ~15s)",
+        help="Shim heavy mise install/prune/reshim using host binaries (default, ~30s)",
     )
     mode.add_argument(
         "--real-mise",
         action="store_true",
-        help="Run real mise install/prune/reshim end-to-end (recommended in CI)",
+        help="Run real mise install/prune/reshim end-to-end (used in CI)",
     )
     parser.add_argument("--keep-sandbox", action="store_true", help="Do not delete temp sandbox on exit")
     args = parser.parse_args()
@@ -430,56 +380,23 @@ def main() -> int:
         log_dir = sandbox / "logs"
         fake_home.mkdir()
 
-        copy_repo_snapshot(repo_copy)
+        copy_repo_snapshot(REPO_ROOT, repo_copy)
         setup_shims(shim_dir, fake_home, log_dir, fast_mise=fast_mise)
-        seed_legacy_nix_state(fake_home, sandbox)
+        seed_legacy_nix_state(fake_home, sandbox / "legacy-nix-store", history_marker=HISTORY_MARKER)
         env = build_sandbox_env(fake_home, shim_dir, real_mise=args.real_mise)
 
         # 1. Drive real `/bin/bash bootstrap.sh` (macOS Bash 3.2!) interactively via PTY.
-        # Note: chezmoi v2.75+ uses Bubbletea TUI (raw mode) during its own init prompts,
-        # then restores cooked mode before running run_* scripts. Checking cooked mode on
-        # `sudo_password` and on final exit specifically catches raw-TTY leaks (321d1dc).
         log("Step 1/6: Running interactive `/bin/bash bootstrap.sh` in real PTY (Bash 3.2)...")
         rules = [
-            PromptRule.compile(
-                "profile",
-                r"Select machine profile\?[^\n]*\n>\s*",
-                "w",  # chezmoi promptChoiceOnce auto-submits on unambiguous prefix
+            *chezmoi_base_prompt_rules(
+                profile_key="w",
+                mirrors_key="n",
+                git_name="E2E Test User",
+                git_email="e2e@example.com",
             ),
-            PromptRule.compile(
-                "use_mirrors",
-                r"Use China mirrors[^\n]*\?[^\n]*\n>\s*",
-                "n",  # chezmoi promptBoolOnce auto-submits on y/n
-            ),
-            PromptRule.compile(
-                "git_name",
-                r"Git user\.name\?[^\n]*\n>\s*",
-                "E2E Test User\r",
-            ),
-            PromptRule.compile(
-                "git_email",
-                r"Git user\.email\?[^\n]*\n>\s*",
-                "e2e@example.com\r",
-            ),
-            PromptRule.compile(
-                "macos_defaults",
-                r"Apply macOS system defaults[^\n]*\?[^\n]*\n>\s*",
-                "y",
-            ),
-            PromptRule.compile(
-                "macos_brew",
-                r"Manage macOS packages via Homebrew Brewfile\?[^\n]*\n>\s*",
-                "n",
-            ),
-            PromptRule.compile(
-                "sudo_password",
-                r"Password:\s*",
-                TEST_SUDO_PASS + "\r",
-                max_matches=5,
-                required=True,
-                check_cooked=True,
-                allow_noecho=True,
-            ),
+            PromptRule.compile("macos_defaults", r"Apply macOS system defaults[^\n]*\?[^\n]*\n>\s*", "y"),
+            PromptRule.compile("macos_brew", r"Manage macOS packages via Homebrew Brewfile\?[^\n]*\n>\s*", "n"),
+            sudo_password_rule(r"Password:\s*", TEST_SUDO_PASS, max_matches=5),
         ]
 
         with PtySession(["/bin/bash", str(repo_copy / "bootstrap.sh")], cwd=str(repo_copy), env=env) as sess:
@@ -491,8 +408,7 @@ def main() -> int:
 
         # 2. Verify generated chezmoi config, files, permissions, and legacy migration.
         log("Step 2/6: Verifying rendered configs, permissions, and legacy Nix migration...")
-        chezmoi_toml = fake_home / ".config" / "chezmoi" / "chezmoi.toml"
-        parsed = tomllib.loads(chezmoi_toml.read_text(encoding="utf-8"))
+        parsed = tomllib.loads((fake_home / ".config" / "chezmoi" / "chezmoi.toml").read_text(encoding="utf-8"))
         assert parsed.get("progress") is False, f"progress must be false in chezmoi.toml: {parsed}"
         data = parsed["data"]
         assert data["profile"] == "workstation", data
@@ -502,25 +418,19 @@ def main() -> int:
         assert data["macos_defaults"] is True, data
         assert data["macos_brew"] is False, data
 
-        assert not (fake_home / ".gitconfig").exists(), "Legacy ~/.gitconfig should be removed"
+        assert_legacy_nix_migrated(fake_home, history_marker=HISTORY_MARKER)
+
         git_cfg = (fake_home / ".config" / "git" / "config").read_text(encoding="utf-8")
         assert "name = E2E Test User" in git_cfg and "gpgsign = true" in git_cfg, git_cfg
+        assert "pushInsteadOf = https://github.com/" in git_cfg, git_cfg
 
         ssh_dir_mode = stat.S_IMODE((fake_home / ".ssh").stat().st_mode)
         ssh_cfg_mode = stat.S_IMODE((fake_home / ".ssh" / "config").stat().st_mode)
         assert ssh_dir_mode == 0o700, f"~/.ssh mode expected 0700, got {oct(ssh_dir_mode)}"
         assert ssh_cfg_mode == 0o600, f"~/.ssh/config mode expected 0600, got {oct(ssh_cfg_mode)}"
 
-        zsh_dir = fake_home / ".config" / "zsh"
-        assert zsh_dir.is_dir() and not zsh_dir.is_symlink(), "~/.config/zsh must be a real dir"
-        for preserved in ("API_KEYS", "local.zsh", "nvim-secrets.env", ".zsh_history"):
-            assert (zsh_dir / preserved).is_file(), f"Expected migrated/preserved file: {preserved}"
-        assert "legacy-history" in (zsh_dir / ".zsh_history").read_text(encoding="utf-8")
-        assert (fake_home / ".config" / "tmux").is_dir() and not (fake_home / ".config" / "tmux").is_symlink()
-        assert (fake_home / ".config" / "ssh").is_dir() and not (fake_home / ".config" / "ssh").is_symlink()
-
-        assert (zsh_dir / "custom.zsh").is_symlink(), "custom.zsh should be a hot-edit symlink"
-        assert (fake_home / ".config" / "starship.toml").is_symlink(), "starship.toml should be a symlink"
+        assert (fake_home / ".config" / "zsh" / "custom.zsh").is_symlink()
+        assert (fake_home / ".config" / "starship.toml").is_symlink()
 
         # Verify 10-macos-defaults.sh ran both user defaults AND sudo loginwindow (regression 4ebf6d9).
         defaults_log_text = (log_dir / "defaults.log").read_text(encoding="utf-8")
@@ -542,13 +452,7 @@ def main() -> int:
 
         # 3. Verify idempotency: second `chezmoi diff` MUST be empty (catches .zwc drift 76faf69).
         log("Step 3/6: Verifying second-run idempotency (`chezmoi diff` + `chezmoi apply`)...")
-        diff_res = subprocess.run(
-            ["chezmoi", "diff"],
-            capture_output=True,
-            text=True,
-            env=env,
-            check=True,
-        )
+        diff_res = subprocess.run(["chezmoi", "diff"], capture_output=True, text=True, env=env, check=True)
         assert diff_res.stdout.strip() == "", f"Expected empty `chezmoi diff` after apply, got:\n{diff_res.stdout}"
         subprocess.run(["chezmoi", "apply", "--progress=false"], env=env, check=True)
 
@@ -561,8 +465,8 @@ def main() -> int:
         log("Step 5/6: Verifying Brewfile DSL & brew-bundle script...")
         verify_brewfile(repo_copy, fake_home, env)
 
-        # 6. Verify real Zsh runtime (non-ZLE & PTY ZLE + starship mtime invalidation).
-        log("Step 6/6: Verifying Zsh runtime (non-ZLE + interactive PTY)...")
+        # 6. Verify real Zsh runtime (headless non-TTY & PTY ZLE + starship mtime invalidation).
+        log("Step 6/6: Verifying Zsh runtime (headless non-TTY + interactive PTY)...")
         verify_zsh_runtime(repo_copy, fake_home, env)
 
         log("ALL macOS E2E CHECKS PASSED!")
