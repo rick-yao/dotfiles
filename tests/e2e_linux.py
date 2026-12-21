@@ -279,12 +279,12 @@ def verify_zsh_for_account(
         m = sess.expect(r"__E2E__=zle:on\|[^\n]+", timeout=15)
         summary = m.group(0)
         log(f"  {label} PTY probe: {summary}")
-        assert "rg:missing" not in summary, f"{label} missing rg in interactive zsh: {summary}"
-        assert "vim:missing" not in summary, f"{label} missing vim in interactive zsh: {summary}"
+        assert "|rg:missing" not in summary, f"{label} missing rg in interactive zsh: {summary}"
+        assert "|vim:missing" not in summary, f"{label} missing vim in interactive zsh: {summary}"
         if pw.pw_uid == 0:
-            assert "nvim:missing" in summary, f"root must NOT have nvim installed: {summary}"
+            assert "|nvim:missing" in summary, f"root must NOT have nvim installed: {summary}"
         else:
-            assert "nvim:missing" not in summary, f"{label} missing nvim in interactive zsh: {summary}"
+            assert "|nvim:missing" not in summary, f"{label} missing nvim in interactive zsh: {summary}"
         sess.sendline("exit")
         rc = sess.drive([], timeout=15, check_final_tty=True)
         assert rc == 0, f"{label} interactive zsh exited with rc={rc}\n{sess.clean_transcript}"
