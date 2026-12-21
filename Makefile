@@ -4,7 +4,8 @@ PATH := $(HOME)/.local/bin:$(HOME)/.local/share/mise/shims:$(PATH)
 export PATH
 
 .PHONY: help bootstrap deploy deploy-dry deploy-router deploy-router-dry \
-	deploy-root rerun-linux-scripts diff apply reconfigure update upgrade-tools self-upgrade refresh-cache gc doctor
+	deploy-root rerun-linux-scripts diff apply reconfigure update upgrade-tools self-upgrade refresh-cache gc doctor \
+	test-macos test-macos-full test-linux
 
 # Helper: run a shell snippet as root on Linux when linux_root_router is enabled and sudo is usable.
 define LINUX_ROOT_RUN
@@ -43,6 +44,9 @@ help:
 	@echo "  make refresh-cache      Rebuild pre-compiled Zsh init caches"
 	@echo "  make gc                 Prune unused mise / Homebrew caches"
 	@echo "  make doctor             Check chezmoi and mise health"
+	@echo "  make test-macos         macOS: run sandboxed interactive PTY E2E verification (fast)"
+	@echo "  make test-macos-full    macOS: run interactive PTY E2E verification with real mise install"
+	@echo "  make test-linux         Linux (Docker): run container PTY E2E tests (SCENARIO=all|workstation-jellyfin|router-debian|non-interactive-skip)"
 
 bootstrap:
 	./bootstrap.sh
@@ -165,3 +169,20 @@ gc:
 doctor:
 	@command -v chezmoi >/dev/null 2>&1 && chezmoi doctor || echo "chezmoi not installed"
 	@command -v mise >/dev/null 2>&1 && mise doctor || echo "mise not installed"
+
+test-macos:
+	@if [ "$$(uname -s)" != "Darwin" ]; then \
+		echo "[dotfiles] test-macos must be run on macOS." >&2; \
+		exit 1; \
+	fi
+	python3 tests/e2e_macos.py
+
+test-macos-full:
+	@if [ "$$(uname -s)" != "Darwin" ]; then \
+		echo "[dotfiles] test-macos-full must be run on macOS." >&2; \
+		exit 1; \
+	fi
+	python3 tests/e2e_macos.py --real-mise
+
+test-linux:
+	./tests/run-linux-docker.sh $(or $(SCENARIO),all)

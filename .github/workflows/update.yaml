@@ -38,10 +38,13 @@ jobs:
             sudo apt-get install -y --no-install-recommends zsh shellcheck
           fi
 
-      - name: Validate shell scripts syntax & lint
+      - name: Validate shell scripts & test harness syntax
         run: |
           bash -n bootstrap.sh
           shellcheck -S warning bootstrap.sh
+          bash -n tests/run-linux-docker.sh
+          shellcheck -S warning tests/run-linux-docker.sh
+          python3 -m py_compile tests/pty_driver.py tests/e2e_macos.py tests/e2e_linux.py
           zsh -n config/zsh/custom.zsh
 
       - name: Validate chezmoi templates across all profiles
@@ -131,6 +134,45 @@ jobs:
           test_profile "linux-conda" "linux" "arm64" "workstation" "mise-conda" "1000" "true"
           test_profile "router-arm64" "linux" "arm64" "router" "none" "1000" "true"
           test_profile "linux-root-router" "linux" "amd64" "router" "none" "0" "false"
+
+  e2e-macos:
+    if: github.event_name != 'schedule' && github.event_name != 'repository_dispatch'
+    needs: validate
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: "recursive"
+
+      - name: Run interactive PTY macOS E2E verification
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tests/e2e_macos.py --real-mise
+
+  e2e-linux:
+    if: github.event_name != 'schedule' && github.event_name != 'repository_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario:
+          - workstation-jellyfin
+          - router-debian
+          - non-interactive-skip
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: "recursive"
+
+      - name: Run interactive PTY Linux container E2E (${{ matrix.scenario }})
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./tests/run-linux-docker.sh "${{ matrix.scenario }}"
 
   update-nvim-submodule:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch'
