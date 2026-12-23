@@ -37,3 +37,7 @@ Host ios-dev-ui
 	User rick
 	LocalForward 7380 127.0.0.1:7380
 	ExitOnForwardFailure yes
+
+Host tgserver
+	HostName 192.168.31.221
+	User rick
