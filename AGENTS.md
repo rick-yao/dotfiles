@@ -80,7 +80,7 @@ Prefer these faster, safer modern tools over legacy UNIX defaults when working i
 | Command | Scope | Purpose |
 | --- | --- | --- |
 | `git` | All | Version control (workstations use SSH commit signing & `git@github.com:` rewrite) |
-| `gh` | Workstation | GitHub CLI (PRs, issues, releases, workflows, API) |
+| `gh` | All | GitHub CLI (PRs, issues, releases, workflows, API) |
 | `hyperfine` | Workstation | Statistical command-line benchmarking |
 | `shuck` | Workstation | Fast shell script linter, formatter, and LSP |
 | `onefetch` | Workstation | Git repository summary |
