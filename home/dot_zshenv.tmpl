@@ -16,7 +16,6 @@ export EDITOR="nvim"
 {{- if eq .profile "workstation" }}
 export PNPM_HOME="$XDG_CACHE_HOME/pnpm"
 {{- end }}
-export MYVIMRC="$XDG_CONFIG_HOME/vim/vimrc"
 
 {{- if eq .chezmoi.os "darwin" }}
 {{- $brewPrefix := "/opt/homebrew" }}

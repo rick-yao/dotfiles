@@ -10,6 +10,7 @@
 # zshrc hash: {{ include "dot_config/zsh/dot_zshrc.tmpl" | sha256sum }}
 # refresh-zsh-cache hash: {{ include "dot_local/bin/executable_refresh-zsh-cache.tmpl" | sha256sum }}
 # git config hash: {{ include "dot_config/git/config.tmpl" | sha256sum }}
+# vimrc symlink hash: {{ include "symlink_dot_vimrc.tmpl" | sha256sum }}
 {{- range list
   "config/atuin/config.toml"
   "config/bat/config"

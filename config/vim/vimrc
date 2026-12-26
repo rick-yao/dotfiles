@@ -1,50 +1,87 @@
 "
-" A (not so) minimal vimrc.
+" Minimal, portable vimrc for workstation & server environments without Neovim.
 "
 
 " You want Vim, not vi. When Vim finds a vimrc, 'nocompatible' is set anyway.
-" We set it explicitely to make our position clear!
 set nocompatible
 
-filetype plugin indent on  " Load plugins according to detected filetype.
-syntax on                  " Enable syntax highlighting.
+if has('autocmd')
+  filetype plugin indent on  " Load plugins according to detected filetype.
+endif
+if has('syntax')
+  syntax on                  " Enable syntax highlighting.
+endif
 
-set autoindent             " Indent according to previous line.
-set expandtab              " Use spaces instead of tabs.
-set softtabstop =4         " Tab key indents by 4 spaces.
-set shiftwidth  =4         " >> indents by 4 spaces.
-set shiftround             " >> indents to next multiple of 'shiftwidth'.
+" Security & encoding
+set modelines=0
+if has('multi_byte')
+  set encoding=utf-8
+  scriptencoding utf-8
+endif
 
-set backspace   =indent,eol,start  " Make backspace work as you would expect.
-set hidden                 " Switch between buffers without having to save first.
-set laststatus  =2         " Always show statusline.
-set display     =lastline  " Show as much as possible of the last line.
-
+" Line numbers & UI
+set number                 " Show absolute line number on current line.
+if exists('+relativenumber')
+  set relativenumber       " Show relative line numbers for fast jumps.
+endif
+set ruler                  " Show cursor position in status bar.
+set visualbell             " Flash screen instead of beeping on error.
+set laststatus=2           " Always show statusline.
+set display=lastline       " Show as much as possible of the last line.
 set showmode               " Show current mode in command-line.
 set showcmd                " Show already typed keys when more are expected.
+set scrolloff=3            " Keep at least 3 lines visible around cursor.
 
-set incsearch              " Highlight while searching with / or ?.
-set hlsearch               " Keep matches highlighted.
+" Indentation & whitespace
+set autoindent             " Indent according to previous line.
+set expandtab              " Use spaces instead of tabs.
+set tabstop=2              " Visual width of a tab character.
+set softtabstop=2          " Tab key indents by 2 spaces.
+set shiftwidth=2           " >> indents by 2 spaces.
+set shiftround             " >> indents to next multiple of 'shiftwidth'.
 
-set ttyfast                " Faster redrawing.
-set lazyredraw             " Only redraw when necessary.
-
+" Editing & navigation
+set backspace=indent,eol,start  " Make backspace work as expected.
+set hidden                 " Switch between buffers without having to save first.
+set matchpairs+=<:>        " Use % to jump between angle brackets as well.
+runtime! macros/matchit.vim
+" Move by display lines when wrapped.
+nnoremap j gj
+nnoremap k gk
 set splitbelow             " Open new windows below the current window.
 set splitright             " Open new windows right of the current window.
 
-"set cursorline             " Find the current line quickly.
+" Searching
+set incsearch              " Highlight while searching with / or ?.
+set hlsearch               " Keep matches highlighted.
+set ignorecase             " Case-insensitive searching by default.
+set smartcase              " Case-sensitive if search contains uppercase.
+set showmatch              " Briefly jump to matching bracket.
 set wrapscan               " Searches wrap around end-of-file.
-set report      =0         " Always report changed lines.
-set synmaxcol   =200       " Only highlight the first 200 columns.
+nnoremap <silent> <leader><space> :nohlsearch<CR>
 
-set list                   " Show non-printable characters.
+" Formatting & whitespace visibility
+nnoremap <leader>q gqip
+nnoremap <leader>l :set list!<CR>
 if has('multi_byte') && &encoding ==# 'utf-8'
-  let &listchars = 'tab:▸ ,extends:❯,precedes:❮,nbsp:±'
+  let &listchars = 'tab:▸ ,eol:¬,extends:❯,precedes:❮,nbsp:±'
 else
-  let &listchars = 'tab:> ,extends:>,precedes:<,nbsp:.'
+  let &listchars = 'tab:> ,eol:$,extends:>,precedes:<,nbsp:.'
 endif
 
-" The fish shell is not very compatible to other shells and unexpectedly
+" Rendering & colors
+set ttyfast                " Faster redrawing.
+set lazyredraw             " Only redraw when necessary.
+set report=0               " Always report changed lines.
+if has('syntax')
+  set synmaxcol=200        " Only highlight the first 200 columns.
+endif
+if &t_Co < 256 && $TERM =~# '256color\|xterm\|screen\|tmux\|kitty\|ghostty\|alacritty'
+  set t_Co=256
+endif
+set background=dark
+
+" The fish shell is not very compatible with other shells and unexpectedly
 " breaks things that use 'shell'.
 if &shell =~# 'fish$'
   set shell=/bin/bash
@@ -52,12 +89,27 @@ endif
 
 " Put all temporary files under the same directory.
 " https://github.com/mhinz/vim-galore#handling-backup-swap-undo-and-viminfo-files
-set backup
-set backupdir   =$HOME/.vim/files/backup/
-set backupext   =-vimbackup
-set backupskip  =
-set directory   =$HOME/.vim/files/swap//
-set updatecount =100
-set undofile
-set undodir     =$HOME/.vim/files/undo/
-set viminfo     ='100,n$HOME/.vim/files/info/viminfo
+if has('eval')
+  for s:dir in ['backup', 'swap', 'undo', 'info']
+    let s:path = expand('$HOME/.vim/files/' . s:dir)
+    if !isdirectory(s:path)
+      silent! call mkdir(s:path, 'p', 0700)
+    endif
+  endfor
+  if isdirectory(expand('$HOME/.vim/files/backup'))
+    set backup
+    set backupdir   =$HOME/.vim/files/backup/
+    set backupext   =-vimbackup
+  endif
+  if isdirectory(expand('$HOME/.vim/files/swap'))
+    set directory   =$HOME/.vim/files/swap//
+    set updatecount =100
+  endif
+  if has('persistent_undo') && isdirectory(expand('$HOME/.vim/files/undo'))
+    set undofile
+    set undodir     =$HOME/.vim/files/undo/
+  endif
+  if has('viminfo') && isdirectory(expand('$HOME/.vim/files/info'))
+    set viminfo     ='100,n$HOME/.vim/files/info/viminfo
+  endif
+endif
