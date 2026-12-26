@@ -43,7 +43,7 @@ alias ll="eza -laag --git-repos-no-status --classify=always --group-directories-
 alias lls="eza -laag --git-repos-no-status --classify=always --group-directories-first --time-style=long-iso -s=size --git"
 alias icat="kitty +kitten icat"
 alias nm="~/.config/my_scripts/setup_nvim_security.py"
-(( EUID != 0 && $+commands[nvim] )) && alias vim="nvim"
+(( EUID != 0 && $+commands[nvim] )) && [[ "${EDITOR:-}" != "vim" ]] && alias vim="nvim"
 alias tma="tmux a"
 alias tml="tmux ls"
 alias tmk="tmux kill-server"
@@ -121,7 +121,7 @@ function sdot() {
     git -C "$dotdir" pull --rebase \
         && git -C "$dotdir" submodule update --init --recursive \
         && { ! (( $+commands[chezmoi] )) || chezmoi apply --progress=false; } \
-        && { ! (( $+commands[nvim] )) || neovim-restore; }
+        && { ! (( $+commands[nvim] )) || [[ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/nvim/lazy-lock.json" ]] || neovim-restore; }
 }
 
 function performace_test() {

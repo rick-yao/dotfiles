@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | `workstation`（macOS） | macOS 工作站（Apple Silicon / Intel） | `mise`（21 核心 CLI + 全部语言运行时与开发工具）+ `Brewfile`（31 个 GUI Casks + 6 个 Taps + macOS / C 库公式）+ macOS 系统偏好脚本 |
 | `workstation`（Linux） | Linux 桌面 / 服务器（x86_64 / ARM64，兼容无 root） | 普通用户装完整 `mise`（22 核心 CLI（含 `btop`）+ 语言运行时 + `1password` + 可选 `conda:ffmpeg`）+ 发行版原生包（可选 `jellyfin-ffmpeg` Intel VA-API）；有 `sudo` 时默认顺带为 `root` 独立部署轻量 `router` 档位（21 核心 CLI（不含 `neovim`）+ Zsh/Vim/Tmux） |
-| `router`（Linux） | 轻量 Linux 软路由 / 低配 VPS | 仅安装 `mise` 22 个核心预编译/静态 CLI（`MISE_JOBS=1`、`nice`/`ionice` 低优先级）+ 极简基础工具；不含重型语言运行时、Cargo 镜像与 Git SSH 签名；普通用户部署且有 `sudo` 时同样顺带为 `root` 部署 `router` 档位（不含 `neovim`），直接以 `root` 运行则固定采用 `router` 档位 |
+| `router`（Linux） | 轻量 Linux 软路由 / 低配 VPS | 仅安装 `mise` 21 个核心预编译/静态 CLI（`MISE_JOBS=1`、`nice`/`ionice` 低优先级）+ 极简基础工具与 Vim（不含 `neovim`、重型语言运行时、Cargo 镜像与 Git SSH 签名）；普通用户部署且有 `sudo` 时同样顺带为 `root` 部署 `router` 档位，直接以 `root` 运行则固定采用 `router` 档位 |
 
 ## 目录结构
 
@@ -53,7 +53,7 @@
 │   │   ├── mise/config.toml.tmpl                  # 跨平台工具与运行时声明（支持清华 conda-forge / rsproxy 镜像）
 │   │   └── zsh/dot_zshrc.tmpl                     # 24h compinit 缓存 + 零 fork 预编译 init + 4 插件加载
 │   └── .chezmoiscripts/
-│       ├── run_onchange_before_10-prepare-home.sh.tmpl  # 清理遮蔽 XDG 配置的 ~/.gitconfig 及 root 残留 nvim 软链
+│       ├── run_onchange_before_10-prepare-home.sh.tmpl  # 清理遮蔽 XDG 配置的 ~/.gitconfig 及 router/root 残留 nvim 软链
 │       ├── run_onchange_after_10-macos-defaults.sh.tmpl  # macOS 系统偏好 + TouchID/WatchID sudo_local
 │       ├── run_onchange_after_20-brew-bundle.sh.tmpl     # macOS brew bundle install --no-upgrade + cleanup
 │       ├── run_onchange_after_25-linux-packages.sh.tmpl  # Linux 发行版原生包与 jellyfin-ffmpeg（无 root 自动跳过）

@@ -199,6 +199,7 @@ def verify_zsh_for_account(
     expected_path_prefix: str,
     expect_libva_ihd: bool,
     expect_vim_alias_nvim: bool,
+    expect_nvim: bool,
     expect_migrated_env: bool = False,
 ) -> None:
     """Verify both headless non-TTY `zsh -i -c` and real PTY `zsh -i` for a Linux user or root."""
@@ -247,10 +248,10 @@ def verify_zsh_for_account(
         log(f"  {label} PTY probe: {summary}")
         assert "|rg:missing" not in summary, f"{label} missing rg in interactive zsh: {summary}"
         assert "|vim:missing" not in summary, f"{label} missing vim in interactive zsh: {summary}"
-        if pw.pw_uid == 0:
-            assert "|nvim:missing" in summary, f"root must NOT have nvim installed: {summary}"
-        else:
+        if expect_nvim:
             assert "|nvim:missing" not in summary, f"{label} missing nvim in interactive zsh: {summary}"
+        else:
+            assert "|nvim:missing" in summary, f"{label} must NOT have nvim installed: {summary}"
         sess.sendline("exit")
         rc = sess.drive([], timeout=15, check_final_tty=True)
         assert rc == 0, f"{label} interactive zsh exited with rc={rc}\n{sess.clean_transcript}"
@@ -275,6 +276,7 @@ def verify_root_account(repo_dir: Path) -> None:
     assert 'ignored_config_paths = ["/home"]' in root_mise_cfg, root_mise_cfg
     assert "neovim" not in root_mise_cfg, "root mise config must skip neovim (f1ba43f)"
     assert not Path("/root/.config/nvim").exists() and not Path("/root/.config/nvim").is_symlink()
+    assert Path("/root/.vimrc").is_symlink(), "root must have ~/.vimrc symlink"
 
     # Place a marker mise.toml inside /home/tester/dotfiles and confirm root's zsh env
     # (MISE_IGNORED_CONFIG_PATHS=/home from ~/.zshenv) ignores all /home mise configs.
@@ -297,6 +299,7 @@ def verify_root_account(repo_dir: Path) -> None:
         expected_path_prefix="/root/.local/bin:/root/.local/share/mise/shims:",
         expect_libva_ihd=False,
         expect_vim_alias_nvim=False,
+        expect_nvim=False,
     )
 
 
@@ -376,6 +379,7 @@ def run_workstation_jellyfin(src_repo: Path) -> None:
         expected_path_prefix=f"{user_home}/.local/bin:{user_home}/.local/share/mise/shims:/usr/lib/jellyfin-ffmpeg:",
         expect_libva_ihd=True,
         expect_vim_alias_nvim=True,
+        expect_nvim=True,
         expect_migrated_env=True,
     )
 
@@ -448,8 +452,15 @@ def run_router_debian(src_repo: Path) -> None:
     parsed = tomllib.loads((user_home / ".config" / "chezmoi" / "chezmoi.toml").read_text(encoding="utf-8"))
     assert parsed["data"]["profile"] == "router", parsed
     assert not (user_home / ".cargo" / "config.toml").exists(), "router must not create cargo config"
+    assert not (user_home / ".config" / "nvim").exists() and not (user_home / ".config" / "nvim").is_symlink(), (
+        "router must not symlink ~/.config/nvim"
+    )
+    assert (user_home / ".vimrc").is_symlink(), "router must have ~/.vimrc symlink"
+    router_mise_cfg = (user_home / ".config" / "mise" / "config.toml").read_text(encoding="utf-8")
+    assert "neovim" not in router_mise_cfg, "router mise config must skip neovim"
     git_cfg = (user_home / ".config" / "git" / "config").read_text(encoding="utf-8")
     assert "gpgsign" not in git_cfg, "router must not enable git SSH signing"
+    assert "editor = vim" in git_cfg, f"router git editor should be vim:\n{git_cfg}"
     zshenv = (user_home / ".zshenv").read_text(encoding="utf-8")
     assert "PNPM_HOME" not in zshenv and ".cargo/bin" not in zshenv, "router PATH should stay trimmed (3f77feb)"
 
@@ -458,10 +469,11 @@ def run_router_debian(src_repo: Path) -> None:
     inject_hostile_etc_zshrc()
     verify_zsh_for_account(
         pw,
-        expected_editor="nvim",
+        expected_editor="vim",
         expected_path_prefix=f"{user_home}/.local/bin:{user_home}/.local/share/mise/shims:",
         expect_libva_ihd=False,
-        expect_vim_alias_nvim=True,
+        expect_vim_alias_nvim=False,
+        expect_nvim=False,
     )
     verify_root_account(repo_dir)
     log("SCENARIO router-debian PASSED!")

@@ -42,9 +42,6 @@ gping = "latest"
 jq = "latest"
 lazydocker = "latest"
 lazygit = "latest"
-{{- if ne .chezmoi.uid "0" }}
-neovim = "latest"
-{{- end }}
 ripgrep = "latest"
 starship = "latest"
 "github:bensadeh/tailspin" = "latest"
@@ -72,6 +69,9 @@ cmake = "latest"
 fastfetch = "latest"
 glow = "latest"
 hyperfine = "latest"
+{{- if ne .chezmoi.uid "0" }}
+neovim = "latest"
+{{- end }}
 onefetch = "latest"
 "github:ouch-org/ouch" = "latest"
 pandoc = "latest"

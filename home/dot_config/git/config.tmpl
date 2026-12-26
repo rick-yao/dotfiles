@@ -6,7 +6,7 @@
 {{- end }}
 
 [core]
-{{- if eq .chezmoi.uid "0" }}
+{{- if or (ne .profile "workstation") (eq .chezmoi.uid "0") }}
 	editor = vim
 {{- else }}
 	editor = nvim
