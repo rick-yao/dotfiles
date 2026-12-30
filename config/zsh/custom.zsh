@@ -64,7 +64,12 @@ alias uuid='python -m uuid'
 
 alias python="python3"
 alias dud="dust -D -d 1"
+# --- agy aliases ---
 alias agy="agy --dangerously-skip-permissions"
+alias agyu="agy usage"
+alias agyv="agy agentview"
+alias agyl="agy conversations list"
+alias agyc="agy -c"
 
 print -r -- ' _________________
 < Welcome, Human. >
